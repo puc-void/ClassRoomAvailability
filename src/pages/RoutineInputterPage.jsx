@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import AdminLoginPanel from '../components/AdminLoginPanel.jsx';
 import {
   buildRoomsForDay,
   convert12To24,
@@ -63,6 +64,10 @@ export default function RoutineInputterPage({
   onDeleteEntry,
   onClearEntries,
   dbStatus,
+  adminUser,
+  authChecking,
+  onLogin,
+  onLogout,
   theme,
   setTheme,
   activePage,
@@ -185,7 +190,7 @@ export default function RoutineInputterPage({
     setError('');
   }
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
     const trimmedCourse = courseName.trim();
     const trimmedTeacher = teacherName.trim();
@@ -215,35 +220,38 @@ export default function RoutineInputterPage({
 
     const classTime = `${timeFrom} - ${timeTo}`;
 
-    if (editingId) {
-      onUpdateEntry({
-        id: editingId,
-        semester,
-        section,
-        day,
-        timeFrom,
-        timeTo,
-        classTime,
-        courseName: trimmedCourse,
-        teacherName: trimmedTeacher,
-        roomNumber: trimmedRoom,
-      });
-    } else {
-      onCreateEntry({
-        id: crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`,
-        semester,
-        section,
-        day,
-        timeFrom,
-        timeTo,
-        classTime,
-        courseName: trimmedCourse,
-        teacherName: trimmedTeacher,
-        roomNumber: trimmedRoom,
-      });
+    try {
+      if (editingId) {
+        await onUpdateEntry({
+          id: editingId,
+          semester,
+          section,
+          day,
+          timeFrom,
+          timeTo,
+          classTime,
+          courseName: trimmedCourse,
+          teacherName: trimmedTeacher,
+          roomNumber: trimmedRoom,
+        });
+      } else {
+        await onCreateEntry({
+          id: crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`,
+          semester,
+          section,
+          day,
+          timeFrom,
+          timeTo,
+          classTime,
+          courseName: trimmedCourse,
+          teacherName: trimmedTeacher,
+          roomNumber: trimmedRoom,
+        });
+      }
+      resetForm();
+    } catch (err) {
+      setError(err.message || 'Could not save entry.');
     }
-
-    resetForm();
   }
 
   function handleEdit(entry) {
@@ -361,6 +369,15 @@ export default function RoutineInputterPage({
         </div>
 
         <div className="header-actions">
+          {adminUser && (
+            <div className="ri-admin-chip">
+              <span>Admin: {adminUser}</span>
+              <button type="button" className="ri-logout-btn" onClick={onLogout}>
+                Logout
+              </button>
+            </div>
+          )}
+
           <nav className="page-nav" aria-label="Primary pages">
             <button
               type="button"
@@ -415,7 +432,16 @@ export default function RoutineInputterPage({
         </div>
       </header>
 
-      <main className="ri-workspace">
+      {authChecking ? (
+        <div className="ri-login-wrap">
+          <div className="ri-card ri-login-card">
+            <p className="ri-hint">Checking admin session...</p>
+          </div>
+        </div>
+      ) : !adminUser ? (
+        <AdminLoginPanel onLogin={onLogin} />
+      ) : (
+        <main className="ri-workspace">
         {/* Left Panel: Routine Input Form */}
         <section className="ri-card ri-form-card" aria-label="Add Class Routine Entry">
           <div className="ri-card-header">
@@ -781,6 +807,7 @@ export default function RoutineInputterPage({
           </div>
         </section>
       </main>
+      )}
     </div>
   );
 }

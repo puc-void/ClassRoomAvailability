@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import crypto from 'node:crypto';
 import dns from 'node:dns';
 import net from 'node:net';
 import express from 'express';
@@ -18,7 +19,7 @@ const PORT = Number(process.env.PORT) || 3001;
 app.use(express.json());
 
 let sql = null;
-let tableReady = false;
+let tablesReady = false;
 
 function getSql() {
   if (!process.env.DATABASE_URL) {
@@ -30,10 +31,25 @@ function getSql() {
   return sql;
 }
 
-async function ensureTable() {
+function hashPassword(password) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(password, salt, 64).toString('hex');
+  return `${salt}:${derived}`;
+}
+
+function verifyPassword(password, storedHash) {
+  const [salt, keyHex] = (storedHash || '').split(':');
+  if (!salt || !keyHex) return false;
+  const keyBuf = Buffer.from(keyHex, 'hex');
+  const derivedBuf = crypto.scryptSync(password, salt, 64);
+  if (keyBuf.length !== derivedBuf.length) return false;
+  return crypto.timingSafeEqual(keyBuf, derivedBuf);
+}
+
+async function ensureTables() {
   const db = getSql();
   if (!db) return false;
-  if (tableReady) return true;
+  if (tablesReady) return true;
 
   await db`
     CREATE TABLE IF NOT EXISTS routine_entries (
@@ -50,8 +66,73 @@ async function ensureTable() {
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
   `;
-  tableReady = true;
+
+  await db`
+    CREATE TABLE IF NOT EXISTS admins (
+      id SERIAL PRIMARY KEY,
+      username TEXT UNIQUE NOT NULL,
+      password_hash TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+  `;
+
+  await db`
+    CREATE TABLE IF NOT EXISTS admin_sessions (
+      token TEXT PRIMARY KEY,
+      username TEXT NOT NULL,
+      expires_at TIMESTAMPTZ NOT NULL
+    );
+  `;
+
+  // Seed default admin if none exists
+  const existingAdmins = await db`SELECT id FROM admins LIMIT 1;`;
+  if (existingAdmins.length === 0) {
+    const defaultUser = process.env.ADMIN_USERNAME || 'admin';
+    const defaultPass = process.env.ADMIN_PASSWORD || 'admin123';
+    const passwordHash = hashPassword(defaultPass);
+    await db`
+      INSERT INTO admins (username, password_hash)
+      VALUES (${defaultUser}, ${passwordHash})
+      ON CONFLICT (username) DO NOTHING;
+    `;
+  }
+
+  tablesReady = true;
   return true;
+}
+
+function extractBearerToken(req) {
+  const auth = req.headers.authorization || '';
+  if (!auth.startsWith('Bearer ')) return null;
+  return auth.slice(7).trim() || null;
+}
+
+async function getAuthenticatedAdmin(req) {
+  const token = extractBearerToken(req);
+  if (!token) return null;
+  const ready = await ensureTables();
+  if (!ready) return null;
+  const db = getSql();
+  const rows = await db`
+    SELECT username, expires_at
+    FROM admin_sessions
+    WHERE token = ${token} AND expires_at > NOW()
+    LIMIT 1;
+  `;
+  return rows[0] ? { token, username: rows[0].username } : null;
+}
+
+async function requireAdmin(req, res, next) {
+  try {
+    const admin = await getAuthenticatedAdmin(req);
+    if (!admin) {
+      return res.status(401).json({ error: 'Admin login required.' });
+    }
+    req.admin = admin;
+    return next();
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
 }
 
 function mapRow(row) {
@@ -74,16 +155,79 @@ app.get('/api/health', async (_req, res) => {
     return res.json({ ok: true, connected: false, reason: 'DATABASE_URL not set' });
   }
   try {
-    await ensureTable();
+    await ensureTables();
     return res.json({ ok: true, connected: true });
   } catch (err) {
     return res.status(500).json({ ok: false, connected: false, error: err.message });
   }
 });
 
+// Auth routes
+app.get('/api/auth/me', async (req, res) => {
+  try {
+    const admin = await getAuthenticatedAdmin(req);
+    if (!admin) {
+      return res.json({ authenticated: false });
+    }
+    return res.json({ authenticated: true, username: admin.username });
+  } catch (err) {
+    return res.status(500).json({ authenticated: false, error: err.message });
+  }
+});
+
+app.post('/api/auth/login', async (req, res) => {
+  try {
+    const ready = await ensureTables();
+    if (!ready) {
+      return res.status(503).json({ error: 'DATABASE_URL is not configured in .env' });
+    }
+    const username = (req.body?.username || '').trim();
+    const password = req.body?.password || '';
+    if (!username || !password) {
+      return res.status(400).json({ error: 'Username and password are required.' });
+    }
+
+    const db = getSql();
+    const rows = await db`
+      SELECT username, password_hash
+      FROM admins
+      WHERE username = ${username}
+      LIMIT 1;
+    `;
+    if (rows.length === 0 || !verifyPassword(password, rows[0].password_hash)) {
+      return res.status(401).json({ error: 'Invalid username or password.' });
+    }
+
+    const token = crypto.randomBytes(32).toString('hex');
+    await db`
+      INSERT INTO admin_sessions (token, username, expires_at)
+      VALUES (${token}, ${rows[0].username}, NOW() + INTERVAL '7 days');
+    `;
+
+    return res.json({ ok: true, token, username: rows[0].username });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/auth/logout', async (req, res) => {
+  try {
+    const token = extractBearerToken(req);
+    if (token && process.env.DATABASE_URL) {
+      await ensureTables();
+      const db = getSql();
+      await db`DELETE FROM admin_sessions WHERE token = ${token};`;
+    }
+    return res.json({ ok: true });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+// Public read route for Room Availability & Preview
 app.get('/api/entries', async (_req, res) => {
   try {
-    const ready = await ensureTable();
+    const ready = await ensureTables();
     if (!ready) {
       return res.status(503).json({ error: 'DATABASE_URL is not configured in .env' });
     }
@@ -99,12 +243,9 @@ app.get('/api/entries', async (_req, res) => {
   }
 });
 
-app.post('/api/entries', async (req, res) => {
+// Protected admin write routes
+app.post('/api/entries', requireAdmin, async (req, res) => {
   try {
-    const ready = await ensureTable();
-    if (!ready) {
-      return res.status(503).json({ error: 'DATABASE_URL is not configured in .env' });
-    }
     const {
       id,
       semester,
@@ -137,12 +278,8 @@ app.post('/api/entries', async (req, res) => {
   }
 });
 
-app.post('/api/entries/bulk', async (req, res) => {
+app.post('/api/entries/bulk', requireAdmin, async (req, res) => {
   try {
-    const ready = await ensureTable();
-    if (!ready) {
-      return res.status(503).json({ error: 'DATABASE_URL is not configured in .env' });
-    }
     const items = Array.isArray(req.body?.entries) ? req.body.entries : [];
     const db = getSql();
     const inserted = [];
@@ -167,12 +304,8 @@ app.post('/api/entries/bulk', async (req, res) => {
   }
 });
 
-app.put('/api/entries/:id', async (req, res) => {
+app.put('/api/entries/:id', requireAdmin, async (req, res) => {
   try {
-    const ready = await ensureTable();
-    if (!ready) {
-      return res.status(503).json({ error: 'DATABASE_URL is not configured in .env' });
-    }
     const { id } = req.params;
     const {
       semester,
@@ -212,12 +345,8 @@ app.put('/api/entries/:id', async (req, res) => {
   }
 });
 
-app.delete('/api/entries/:id', async (req, res) => {
+app.delete('/api/entries/:id', requireAdmin, async (req, res) => {
   try {
-    const ready = await ensureTable();
-    if (!ready) {
-      return res.status(503).json({ error: 'DATABASE_URL is not configured in .env' });
-    }
     const db = getSql();
     await db`DELETE FROM routine_entries WHERE id = ${req.params.id};`;
     return res.json({ ok: true });
@@ -226,12 +355,8 @@ app.delete('/api/entries/:id', async (req, res) => {
   }
 });
 
-app.delete('/api/entries', async (_req, res) => {
+app.delete('/api/entries', requireAdmin, async (_req, res) => {
   try {
-    const ready = await ensureTable();
-    if (!ready) {
-      return res.status(503).json({ error: 'DATABASE_URL is not configured in .env' });
-    }
     const db = getSql();
     await db`DELETE FROM routine_entries;`;
     return res.json({ ok: true });
@@ -257,4 +382,3 @@ if (process.env.NODE_ENV === 'production') {
 app.listen(PORT, () => {
   console.log(`NeonDB API server running on http://localhost:${PORT}`);
 });
-

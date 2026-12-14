@@ -465,6 +465,104 @@
   font-weight: 600;
 }
 
+/* Admin Login Panel & Header Chip */
+.ri-admin-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--green-soft);
+  border: 1px solid var(--green-border);
+  color: var(--green);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.ri-logout-btn {
+  padding: 3px 8px;
+  border: none;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ri-logout-btn:hover {
+  background: var(--red-soft);
+  color: var(--red);
+}
+
+.ri-login-wrap {
+  display: flex;
+  justify-content: center;
+  padding: 36px 16px;
+}
+
+.ri-login-card {
+  width: 100%;
+  max-width: 420px;
+  padding: 26px;
+}
+
+.ri-login-head {
+  text-align: center;
+  margin-bottom: 20px;
+}
+
+.ri-login-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  margin-bottom: 12px;
+}
+
+.ri-login-head h2 {
+  margin: 0;
+  font-size: 1.25rem;
+  color: var(--text);
+}
+
+.ri-login-card input[type='password'] {
+  width: 100%;
+  padding: 9px 11px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  font-size: 0.9rem;
+  font-family: inherit;
+  color: var(--text);
+  background: var(--bg-input);
+}
+
+.ri-login-card input[type='password']:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.ri-login-note {
+  margin: 16px 0 0;
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  text-align: center;
+  line-height: 1.5;
+}
+
+.ri-login-note code {
+  background: var(--bg-input);
+  padding: 2px 5px;
+  border-radius: 4px;
+  color: var(--accent-text);
+}
+
 @media (max-width: 960px) {
   .ri-workspace {
     grid-template-columns: 1fr;

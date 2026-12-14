@@ -1,0 +1,23 @@
+{
+  "manifest_version": 3,
+  "name": "Routine Inputter Auto-Fill",
+  "version": "1.0.0",
+  "description": "Parse shorthand like EE/TMH/410 with a time range and auto-fill the Routine Inputter website fields.",
+  "permissions": ["activeTab", "scripting", "sidePanel"],
+  "host_permissions": [
+    "http://localhost/*",
+    "http://127.0.0.1/*",
+    "https://localhost/*",
+    "https://127.0.0.1/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "side_panel": {
+    "default_path": "popup.html"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Routine Auto-Fill"
+  }
+}

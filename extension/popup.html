@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Routine Auto-Fill</title>
+    <link rel="stylesheet" href="popup.css" />
+    <script src="popup.js" defer></script>
+  </head>
+  <body>
+    <div class="popup-shell">
+      <header class="popup-header">
+        <div class="header-top">
+          <h1>Routine Auto-Fill</h1>
+          <button
+            type="button"
+            class="popout-btn"
+            id="popoutBtn"
+            title="Open in persistent floating window"
+          >
+            Pop Out
+          </button>
+        </div>
+        <p>Select time &amp; enter <code>Course/Teacher/Room</code></p>
+      </header>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label for="extTimeFrom">Time From</label>
+          <select id="extTimeFrom"></select>
+        </div>
+        <div class="form-group">
+          <label for="extTimeTo">Time To</label>
+          <select id="extTimeTo"></select>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="shorthandInput">Class Shorthand</label>
+        <input
+          id="shorthandInput"
+          type="text"
+          placeholder="e.g. EE/TMH/410"
+          autocomplete="off"
+          autofocus
+        />
+      </div>
+
+      <div class="parsed-preview" id="parsedPreview">
+        <div class="parsed-item">
+          <span class="parsed-label">Course</span>
+          <span class="parsed-val" id="previewCourse">—</span>
+        </div>
+        <div class="parsed-item">
+          <span class="parsed-label">Teacher</span>
+          <span class="parsed-val" id="previewTeacher">—</span>
+        </div>
+        <div class="parsed-item">
+          <span class="parsed-label">Room</span>
+          <span class="parsed-val" id="previewRoom">—</span>
+        </div>
+      </div>
+
+      <p class="status-msg hidden" id="statusMsg" role="status"></p>
+
+      <div class="actions">
+        <button type="button" class="btn-primary" id="fillBtn">
+          Auto-Fill Fields
+        </button>
+        <button type="button" class="btn-success" id="fillAndAddBtn">
+          Fill &amp; Add
+        </button>
+      </div>
+    </div>
+  </body>
+</html>
+

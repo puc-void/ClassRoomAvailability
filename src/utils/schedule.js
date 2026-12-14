@@ -11,6 +11,47 @@ export const toMinutes = (hhmm) => {
   return h * 60 + m;
 };
 
+export const convert12To24 = (time12) => {
+  if (!time12) return "08:30";
+  const match = time12.trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+  if (!match) return time12;
+  let hours = Number(match[1]);
+  const mins = match[2];
+  const period = match[3].toUpperCase();
+  if (period === "PM" && hours !== 12) hours += 12;
+  if (period === "AM" && hours === 12) hours = 0;
+  return `${String(hours).padStart(2, "0")}:${mins}`;
+};
+
+const ORDINAL_MAP = {
+  "1": "1st",
+  "2": "2nd",
+  "3": "3rd",
+  "4": "4th",
+  "5": "5th",
+  "6": "6th",
+  "7": "7th",
+  "8": "8th",
+};
+
+export const customEntryToScheduleClass = (entry) => {
+  const semNumMatch = (entry.semester || "").match(/\d+/);
+  const semNum = semNumMatch ? semNumMatch[0] : "";
+  const semester = ORDINAL_MAP[semNum] || entry.semester || "";
+  const section = semNum && entry.section ? `${semNum}${entry.section}` : entry.section || "";
+  return {
+    id: entry.id,
+    semester,
+    section,
+    start: convert12To24(entry.timeFrom),
+    end: convert12To24(entry.timeTo),
+    course: entry.courseName,
+    teacher: entry.teacherName,
+    room: (entry.roomNumber || "").trim(),
+    isCustom: true,
+  };
+};
+
 export const formatTime12 = (mins) => {
   const h24 = Math.floor(mins / 60);
   const m = mins % 60;
@@ -61,12 +102,32 @@ export function computeFreeWindows(classes) {
   return free;
 }
 
-export function buildRoomsForDay(day = DEFAULT_DAY) {
-  const dayClasses = ROUTINES_BY_DAY[day] || [];
-  return Object.entries(ROOM_METADATA)
+export function buildRoomsForDay(day = DEFAULT_DAY, customEntries = []) {
+  const builtInClasses = ROUTINES_BY_DAY[day] || [];
+  const customClasses = customEntries
+    .filter((entry) => entry.day === day)
+    .map(customEntryToScheduleClass);
+  const dayClasses = [...builtInClasses, ...customClasses];
+
+  const metaMap = { ...ROOM_METADATA };
+  for (const entry of customEntries) {
+    const roomId = (entry.roomNumber || "").trim();
+    if (roomId && !metaMap[roomId]) {
+      const numeric = parseInt(roomId, 10);
+      const inferredFloor =
+        !Number.isNaN(numeric) && numeric >= 100 ? Math.floor(numeric / 100) : 0;
+      metaMap[roomId] = {
+        type: /lab/i.test(roomId) ? "lab" : "classroom",
+        floor: inferredFloor,
+        label: /^\d+$/.test(roomId) ? `Room ${roomId}` : roomId,
+      };
+    }
+  }
+
+  return Object.entries(metaMap)
     .map(([id, meta]) => {
       const classes = dayClasses
-        .filter((c) => c.room === id)
+        .filter((c) => c.room.toLowerCase() === id.toLowerCase())
         .map((c) => ({
           ...c,
           startMin: toMinutes(c.start),
@@ -76,13 +137,13 @@ export function buildRoomsForDay(day = DEFAULT_DAY) {
 
       return {
         id,
-        num: Number(id),
+        num: Number(id) || 9999,
         ...meta,
         classes,
         freeWindows: computeFreeWindows(classes),
       };
     })
-    .sort((a, b) => a.num - b.num);
+    .sort((a, b) => a.num - b.num || a.id.localeCompare(b.id));
 }
 
 export const ROOMS = buildRoomsForDay(DEFAULT_DAY);

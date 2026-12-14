@@ -1,9 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
-import { QUICK_SLOTS } from "./data/routineData.js";
+import {
+  DAYS_OF_WEEK,
+  DEFAULT_DAY,
+  QUICK_SLOTS,
+  ROUTINES_BY_DAY,
+} from "./data/routineData.js";
 import {
   DAY_END_MIN,
   DAY_START_MIN,
-  ROOMS,
+  buildRoomsForDay,
   formatTime12,
   getOccupyingClasses,
   toMinutes,
@@ -16,6 +21,7 @@ export default function App() {
   const [theme, setTheme] = useState(
     () => localStorage.getItem("sat-room-theme") || "dark"
   );
+  const [selectedDay, setSelectedDay] = useState(DEFAULT_DAY);
   const [view, setView] = useState("cards");
   const [timeMode, setTimeMode] = useState("point");
   const [startTime, setStartTime] = useState("10:00");
@@ -34,18 +40,21 @@ export default function App() {
   const startMin = toMinutes(startTime);
   const endMin = toMinutes(endTime);
 
+  const dayRooms = useMemo(() => buildRoomsForDay(selectedDay), [selectedDay]);
+  const dayClassCount = (ROUTINES_BY_DAY[selectedDay] || []).length;
+
   const counts = useMemo(
     () => ({
-      all: ROOMS.length,
-      classroom: ROOMS.filter((r) => r.type === "classroom").length,
-      lab: ROOMS.filter((r) => r.type === "lab").length,
+      all: dayRooms.length,
+      classroom: dayRooms.filter((r) => r.type === "classroom").length,
+      lab: dayRooms.filter((r) => r.type === "lab").length,
     }),
-    []
+    [dayRooms]
   );
 
   const evaluated = useMemo(
     () =>
-      ROOMS.map((room) => {
+      dayRooms.map((room) => {
         const occupying = getOccupyingClasses(room, timeMode, startMin, endMin);
         return {
           ...room,
@@ -53,7 +62,7 @@ export default function App() {
           isAvailable: occupying.length === 0,
         };
       }),
-    [timeMode, startMin, endMin]
+    [dayRooms, timeMode, startMin, endMin]
   );
 
   const baseFiltered = useMemo(() => {
@@ -157,9 +166,10 @@ export default function App() {
             </svg>
           </div>
           <div>
-            <h1>Saturday Classroom Availability</h1>
+            <h1>{selectedDay} Classroom Availability</h1>
             <p className="subtitle">
-              8:30 AM – 5:30 PM &middot; 30 Rooms &middot; 105 Scheduled Classes
+              8:30 AM – 5:30 PM &middot; {dayRooms.length} Rooms &middot;{" "}
+              {dayClassCount} Scheduled Classes
             </p>
           </div>
         </div>
@@ -250,6 +260,30 @@ export default function App() {
 
       {/* Controls Panel */}
       <section className="controls-panel" aria-label="Availability filters">
+        {/* Day Selector Row */}
+        <div className="control-row day-row">
+          <span className="control-label">Day</span>
+          <div className="segmented-control day-control" role="group" aria-label="Select routine day">
+            {DAYS_OF_WEEK.map((day) => {
+              const clsCount = (ROUTINES_BY_DAY[day] || []).length;
+              return (
+                <button
+                  key={day}
+                  type="button"
+                  className={`seg-btn ${selectedDay === day ? "active" : ""}`}
+                  onClick={() => {
+                    setSelectedDay(day);
+                    setSelectedRoom(null);
+                  }}
+                >
+                  {day}
+                  {clsCount > 0 && <span className="count-badge">{clsCount}</span>}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
         <div className="control-row time-row">
           <div className="time-mode-wrap">
             <span className="control-label">Check Availability</span>
@@ -522,6 +556,21 @@ export default function App() {
 
       {/* Main Content */}
       <main className="main-content">
+        {dayClassCount === 0 && (
+          <div className="day-notice-banner">
+            <span>
+              No routine classes added for <strong>{selectedDay}</strong> yet — all rooms show as available.
+            </span>
+            <button
+              type="button"
+              className="reset-btn"
+              onClick={() => setSelectedDay(DEFAULT_DAY)}
+            >
+              Switch to {DEFAULT_DAY} Routine
+            </button>
+          </div>
+        )}
+
         {finalRooms.length === 0 ? (
           <div className="empty-state">
             <svg
@@ -550,6 +599,7 @@ export default function App() {
                 key={room.id}
                 room={room}
                 markerMin={startMin}
+                selectedDay={selectedDay}
                 onSelect={setSelectedRoom}
               />
             ))}
@@ -563,7 +613,11 @@ export default function App() {
         )}
       </main>
 
-      <RoomModal room={selectedRoom} onClose={() => setSelectedRoom(null)} />
+      <RoomModal
+        room={selectedRoom}
+        selectedDay={selectedDay}
+        onClose={() => setSelectedRoom(null)}
+      />
     </div>
   );
 }

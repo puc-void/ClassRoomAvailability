@@ -1,8 +1,9 @@
 import {
   DAY_START_TIME,
   DAY_END_TIME,
+  DEFAULT_DAY,
   ROOM_METADATA,
-  SATURDAY_CLASSES,
+  ROUTINES_BY_DAY,
 } from "../data/routineData.js";
 
 export const toMinutes = (hhmm) => {
@@ -60,25 +61,31 @@ export function computeFreeWindows(classes) {
   return free;
 }
 
-export const ROOMS = Object.entries(ROOM_METADATA)
-  .map(([id, meta]) => {
-    const classes = SATURDAY_CLASSES.filter((c) => c.room === id)
-      .map((c) => ({
-        ...c,
-        startMin: toMinutes(c.start),
-        endMin: toMinutes(c.end),
-      }))
-      .sort((a, b) => a.startMin - b.startMin);
+export function buildRoomsForDay(day = DEFAULT_DAY) {
+  const dayClasses = ROUTINES_BY_DAY[day] || [];
+  return Object.entries(ROOM_METADATA)
+    .map(([id, meta]) => {
+      const classes = dayClasses
+        .filter((c) => c.room === id)
+        .map((c) => ({
+          ...c,
+          startMin: toMinutes(c.start),
+          endMin: toMinutes(c.end),
+        }))
+        .sort((a, b) => a.startMin - b.startMin);
 
-    return {
-      id,
-      num: Number(id),
-      ...meta,
-      classes,
-      freeWindows: computeFreeWindows(classes),
-    };
-  })
-  .sort((a, b) => a.num - b.num);
+      return {
+        id,
+        num: Number(id),
+        ...meta,
+        classes,
+        freeWindows: computeFreeWindows(classes),
+      };
+    })
+    .sort((a, b) => a.num - b.num);
+}
+
+export const ROOMS = buildRoomsForDay(DEFAULT_DAY);
 
 export function getOccupyingClasses(room, timeMode, startMin, endMin) {
   if (timeMode === "point") {
@@ -92,8 +99,11 @@ export function getNextClass(room, afterMin) {
   return room.classes.find((c) => c.startMin >= afterMin) || null;
 }
 
-export function getCurrentFreeUntil(room, atMin) {
-  const win = room.freeWindows.find((w) => w.startMin <= atMin && atMin < w.endMin);
-  return win ? win.endMin : null;
+export function getCurrentFreeWindow(room, atMin) {
+  return room.freeWindows.find((w) => w.startMin <= atMin && atMin < w.endMin) || null;
+}
+
+export function getNextFreeWindow(room, atMin) {
+  return room.freeWindows.find((w) => w.startMin > atMin) || null;
 }
 

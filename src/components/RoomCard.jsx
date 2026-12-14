@@ -2,17 +2,20 @@ import {
   DAY_END_MIN,
   DAY_START_MIN,
   DAY_TOTAL_MIN,
+  formatDuration,
   formatTime12,
-  getCurrentFreeUntil,
+  getCurrentFreeWindow,
   getNextClass,
+  getNextFreeWindow,
 } from "../utils/schedule.js";
 
-export default function RoomCard({ room, markerMin, onSelect }) {
+export default function RoomCard({ room, markerMin, selectedDay = "Saturday", onSelect }) {
   const markerPct = Math.max(
     0,
     Math.min(100, ((markerMin - DAY_START_MIN) / DAY_TOTAL_MIN) * 100)
   );
-  const freeUntil = getCurrentFreeUntil(room, markerMin);
+  const currentFreeWin = getCurrentFreeWindow(room, markerMin);
+  const nextFreeWin = getNextFreeWindow(room, markerMin);
   const nextClass = getNextClass(room, markerMin);
 
   return (
@@ -48,30 +51,54 @@ export default function RoomCard({ room, markerMin, onSelect }) {
 
       <div className="card-body">
         {!room.isAvailable ? (
-          room.occupying.map((c, idx) => (
-            <div className="current-class-box" key={`${c.section}-${c.start}-${idx}`}>
-              <div className="class-course">
-                {c.course} &middot; Sec {c.section}
+          <>
+            {room.occupying.map((c, idx) => (
+              <div className="current-class-box" key={`${c.section}-${c.start}-${idx}`}>
+                <div className="class-course">
+                  {c.course} &middot; Sec {c.section}
+                </div>
+                <div className="class-meta">
+                  {c.teacher} &middot; {formatTime12(c.startMin)} – {formatTime12(c.endMin)}
+                </div>
               </div>
-              <div className="class-meta">
-                {c.teacher} &middot; {formatTime12(c.startMin)} – {formatTime12(c.endMin)}
-              </div>
+            ))}
+            <div className="next-free-line">
+              {nextFreeWin ? (
+                <>
+                  Next free:{" "}
+                  <span className="free-time-badge">
+                    {formatTime12(nextFreeWin.startMin)} – {formatTime12(nextFreeWin.endMin)}
+                  </span>{" "}
+                  ({formatDuration(nextFreeWin.endMin - nextFreeWin.startMin)})
+                </>
+              ) : (
+                <span>No more free slots until 5:30 PM</span>
+              )}
             </div>
-          ))
-        ) : freeUntil && freeUntil < DAY_END_MIN ? (
+          </>
+        ) : currentFreeWin ? (
           <div className="free-info">
-            <span className="free-highlight">Free until {formatTime12(freeUntil)}</span>
-            {nextClass && (
-              <span>
-                Next: {nextClass.course} ({nextClass.section}) at{" "}
+            <span className="free-highlight">
+              Free until {formatTime12(currentFreeWin.endMin)} (
+              {formatDuration(currentFreeWin.endMin - markerMin)} left)
+            </span>
+            <span className="free-window-range">
+              Window: {formatTime12(currentFreeWin.startMin)} –{" "}
+              {formatTime12(currentFreeWin.endMin)} (
+              {formatDuration(currentFreeWin.endMin - currentFreeWin.startMin)})
+            </span>
+            {currentFreeWin.endMin < DAY_END_MIN && nextClass ? (
+              <span className="next-class-line">
+                Next class: {nextClass.course} ({nextClass.section}) at{" "}
                 {formatTime12(nextClass.startMin)}
               </span>
+            ) : (
+              <span className="next-class-line">Free for the rest of the day</span>
             )}
           </div>
         ) : (
           <div className="free-info">
-            <span className="free-highlight">Free for the rest of the day</span>
-            <span>{room.classes.length} total class(es) on Saturday</span>
+            <span className="free-highlight">Free until 5:30 PM</span>
           </div>
         )}
       </div>

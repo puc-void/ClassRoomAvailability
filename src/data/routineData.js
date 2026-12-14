@@ -3,7 +3,16 @@
  * Times are represented in 24h "HH:MM" strings for readability.
  */
 
-export const ROUTINE_DAY = "Saturday";
+export const DAYS_OF_WEEK = [
+  "Saturday",
+  "Sunday",
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+];
+
+export const DEFAULT_DAY = "Saturday";
 export const DAY_START_TIME = "08:30"; // 8:30 AM
 export const DAY_END_TIME = "17:30";   // 5:30 PM
 
@@ -201,4 +210,13 @@ export const SATURDAY_CLASSES = [
   { semester: "8th", section: "8B", start: "14:30", end: "16:00", course: "DM", teacher: "KAMAL", room: "411" },
   { semester: "8th", section: "8B", start: "16:00", end: "17:30", course: "BDA", teacher: "REFAZ", room: "903" },
 ];
+
+export const ROUTINES_BY_DAY = {
+  Saturday: SATURDAY_CLASSES,
+  Sunday: [],
+  Monday: [],
+  Tuesday: [],
+  Wednesday: [],
+  Thursday: [],
+};
 

@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { formatDuration, formatTime12 } from "../utils/schedule.js";
 
-export default function RoomModal({ room, onClose }) {
+export default function RoomModal({ room, selectedDay = "Saturday", onClose }) {
   useEffect(() => {
     if (!room) return;
     const onKeyDown = (e) => {
@@ -37,8 +37,8 @@ export default function RoomModal({ room, onClose }) {
             <h2 id="modalRoomTitle">{room.label}</h2>
             <p className="modal-subtitle">
               {room.note
-                ? `${room.note} · ${room.classes.length} scheduled class(es) on Saturday`
-                : `${room.classes.length} scheduled class(es) on Saturday`}
+                ? `${room.note} · ${room.classes.length} scheduled class(es) on ${selectedDay}`
+                : `${room.classes.length} scheduled class(es) on ${selectedDay}`}
             </p>
           </div>
           <button
@@ -63,7 +63,7 @@ export default function RoomModal({ room, onClose }) {
 
         <div className="modal-body">
           <div className="modal-section">
-            <h3>Free Time Windows (Saturday)</h3>
+            <h3>Free Time Windows ({selectedDay})</h3>
             <div className="free-windows-list">
               {room.freeWindows.length === 0 ? (
                 <p className="modal-subtitle">

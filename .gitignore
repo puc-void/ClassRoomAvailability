@@ -1,9 +1,0 @@
-node_modules
-dist
-.env
-.env.local
-.env.example
-.gitignore
-gitignore
-package-lock.json
-package.json

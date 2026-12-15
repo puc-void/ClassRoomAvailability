@@ -1,7 +1,22 @@
 import { useMemo, useState } from 'react';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import { Download, Pencil, Trash2 } from 'lucide-react';
 import AdminLoginPanel from '../components/AdminLoginPanel.jsx';
+import AppNavbar from '../components/AppNavbar.jsx';
+import { Badge } from '../components/ui/badge';
+import { Button } from '../components/ui/button';
+import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '../components/ui/card';
+import { Input } from '../components/ui/input';
+import { Select } from '../components/ui/select';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '../components/ui/table';
 import {
   buildRoomsForDay,
   convert12To24,
@@ -63,7 +78,6 @@ export default function RoutineInputterPage({
   onUpdateEntry,
   onDeleteEntry,
   onClearEntries,
-  dbStatus,
   adminUser,
   authChecking,
   onLogin,
@@ -77,14 +91,13 @@ export default function RoutineInputterPage({
   const [section, setSection] = useState(SEMESTER_SECTIONS['Semester 1'][0]);
   const [day, setDay] = useState('Saturday');
   const [timeFrom, setTimeFrom] = useState(TIME_POINTS[0]);
-  const [timeTo, setTimeTo] = useState(TIME_POINTS[3]); // default 8:30 AM - 10:00 AM
+  const [timeTo, setTimeTo] = useState(TIME_POINTS[3]);
   const [courseName, setCourseName] = useState('');
   const [teacherName, setTeacherName] = useState('');
   const [roomNumber, setRoomNumber] = useState('');
   const [editingId, setEditingId] = useState(null);
   const [error, setError] = useState('');
 
-  // Preview filters
   const [filterSemester, setFilterSemester] = useState('ALL');
   const [filterSection, setFilterSection] = useState('ALL');
   const [filterDay, setFilterDay] = useState('ALL');
@@ -117,8 +130,6 @@ export default function RoutineInputterPage({
     });
   }, [entries, filterSemester, filterSection, filterDay]);
 
-  // Evaluate all rooms for the currently selected Day + TimeFrom..TimeTo
-  // (excludes the entry currently being edited so editing doesn't conflict with itself)
   const roomStatuses = useMemo(() => {
     const entriesForCheck = editingId
       ? entries.filter((item) => item.id !== editingId)
@@ -136,11 +147,6 @@ export default function RoutineInputterPage({
       };
     });
   }, [day, timeFrom, timeTo, entries, editingId]);
-
-  const availableRoomsCount = useMemo(
-    () => roomStatuses.filter((r) => r.isAvailable).length,
-    [roomStatuses]
-  );
 
   const typedRoomStatus = useMemo(() => {
     const q = roomNumber.trim().toLowerCase();
@@ -197,7 +203,7 @@ export default function RoutineInputterPage({
     const trimmedRoom = roomNumber.trim();
 
     if (!trimmedCourse || !trimmedTeacher || !trimmedRoom) {
-      setError('Please fill in Course Name, Course Teacher, and Room Number.');
+      setError('Fill in Course Name, Course Teacher, and Room Number.');
       return;
     }
 
@@ -211,9 +217,9 @@ export default function RoutineInputterPage({
     if (typedRoomStatus && !typedRoomStatus.isAvailable) {
       const firstOcc = typedRoomStatus.occupying[0];
       setError(
-        `Room ${trimmedRoom} is occupied on ${day} (${formatTime12(
-          firstOcc.startMin
-        )} – ${formatTime12(firstOcc.endMin)}) by ${firstOcc.course} (${firstOcc.section}).`
+        `Room ${trimmedRoom} is occupied (${formatTime12(firstOcc.startMin)} – ${formatTime12(
+          firstOcc.endMin
+        )}) by ${firstOcc.course}.`
       );
       return;
     }
@@ -318,7 +324,7 @@ export default function RoutineInputterPage({
         textColor: [30, 41, 59],
       },
       headStyles: {
-        fillColor: [59, 130, 246],
+        fillColor: [24, 24, 27],
         textColor: [255, 255, 255],
         fontStyle: 'bold',
       },
@@ -335,480 +341,377 @@ export default function RoutineInputterPage({
 
   return (
     <div className="app-shell">
-      <header className="top-header">
-        <div className="brand">
-          <div className="brand-icon" aria-hidden="true">
-            <svg
-              width="22"
-              height="22"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M12 20h9" />
-              <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
-            </svg>
-          </div>
-          <div>
-            <h1>Routine Inputter</h1>
-            <p className="subtitle">
-              Add classes with live room availability checks &middot; {availableRoomsCount}/
-              {roomStatuses.length} rooms free on {day} ({timeFrom} – {timeTo}) &middot;{' '}
-              <span className={dbStatus === 'connected' ? 'ri-db-ok' : 'ri-db-local'}>
-                {dbStatus === 'connected'
-                  ? 'NeonDB Connected'
-                  : dbStatus === 'loading'
-                    ? 'Loading NeonDB...'
-                    : 'NeonDB Disconnected'}
-              </span>
-            </p>
-          </div>
-        </div>
-
-        <div className="header-actions">
-          {adminUser && (
-            <div className="ri-admin-chip">
-              <span>Admin: {adminUser}</span>
-              <button type="button" className="ri-logout-btn" onClick={onLogout}>
-                Logout
-              </button>
-            </div>
-          )}
-
-          <nav className="page-nav" aria-label="Primary pages">
-            <button
-              type="button"
-              className={`page-nav-btn ${activePage === 'home' ? 'active' : ''}`}
-              onClick={() => setActivePage('home')}
-            >
-              Room Availability
-            </button>
-            <button
-              type="button"
-              className={`page-nav-btn ${activePage === 'inputter' ? 'active' : ''}`}
-              onClick={() => setActivePage('inputter')}
-            >
-              Routine Inputter
-              {entries.length > 0 && <span className="nav-badge">{entries.length}</span>}
-            </button>
-          </nav>
-
-          <button
-            type="button"
-            className="icon-btn"
-            onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
-            title="Toggle Light/Dark theme"
-            aria-label="Toggle theme"
-          >
-            {theme === 'dark' ? (
-              <svg
-                className="sun-icon"
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-              >
-                <circle cx="12" cy="12" r="4" />
-                <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
-              </svg>
-            ) : (
-              <svg
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-              >
-                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
-              </svg>
-            )}
-          </button>
-        </div>
-      </header>
+      <AppNavbar
+        title="Routine Inputter"
+        activePage={activePage}
+        setActivePage={setActivePage}
+        customCount={entries.length}
+        theme={theme}
+        setTheme={setTheme}
+        adminUser={adminUser}
+        onLogout={onLogout}
+      />
 
       {authChecking ? (
-        <div className="ri-login-wrap">
-          <div className="ri-card ri-login-card">
-            <p className="ri-hint">Checking admin session...</p>
-          </div>
+        <div className="flex justify-center py-16">
+          <div className="h-6 w-6 animate-spin rounded-full border-2 border-border border-t-foreground" />
         </div>
       ) : !adminUser ? (
         <AdminLoginPanel onLogin={onLogin} />
       ) : (
-        <main className="ri-workspace">
-        {/* Left Panel: Routine Input Form */}
-        <section className="ri-card ri-form-card" aria-label="Add Class Routine Entry">
-          <div className="ri-card-header">
-            <h2>{editingId ? 'Edit Class' : 'Add Class'}</h2>
-            {editingId && (
-              <button type="button" className="ri-btn-ghost" onClick={resetForm}>
-                Cancel Edit
-              </button>
-            )}
-          </div>
+        <main className="grid grid-cols-1 lg:grid-cols-[370px_minmax(0,1fr)] gap-5 items-start">
+          {/* Left Panel: Form */}
+          <Card aria-label="Add Class Routine Entry">
+            <CardHeader className="flex-row items-center justify-between space-y-0 pb-4">
+              <CardTitle>{editingId ? 'Edit Class' : 'Add Class'}</CardTitle>
+              {editingId && (
+                <Button type="button" variant="ghost" size="xs" onClick={resetForm}>
+                  Cancel
+                </Button>
+              )}
+            </CardHeader>
 
-          <form onSubmit={handleSubmit} noValidate>
-            <div className="ri-form-row">
-              <div className="ri-form-group">
-                <label htmlFor="semesterSelect">Semester</label>
-                <select
-                  id="semesterSelect"
-                  value={semester}
-                  onChange={(e) => handleSemesterChange(e.target.value)}
+            <CardContent>
+              <form onSubmit={handleSubmit} className="space-y-3.5" noValidate>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <label htmlFor="semesterSelect" className="text-xs font-medium text-muted-foreground">
+                      Semester
+                    </label>
+                    <Select
+                      id="semesterSelect"
+                      value={semester}
+                      onChange={(e) => handleSemesterChange(e.target.value)}
+                    >
+                      {SEMESTERS.map((sem) => (
+                        <option key={sem} value={sem}>
+                          {sem}
+                        </option>
+                      ))}
+                    </Select>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label htmlFor="sectionSelect" className="text-xs font-medium text-muted-foreground">
+                      Section
+                    </label>
+                    <Select
+                      id="sectionSelect"
+                      value={section}
+                      onChange={(e) => setSection(e.target.value)}
+                    >
+                      {sectionOptions.map((sec) => (
+                        <option key={sec} value={sec}>
+                          Section {sec}
+                        </option>
+                      ))}
+                    </Select>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label htmlFor="daySelect" className="text-xs font-medium text-muted-foreground">
+                    Day
+                  </label>
+                  <Select
+                    id="daySelect"
+                    value={day}
+                    onChange={(e) => setDay(e.target.value)}
+                  >
+                    {DAYS.map((d) => (
+                      <option key={d} value={d}>
+                        {d}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <label htmlFor="timeFromSelect" className="text-xs font-medium text-muted-foreground">
+                      Time From
+                    </label>
+                    <Select
+                      id="timeFromSelect"
+                      value={timeFrom}
+                      onChange={(e) => handleTimeFromChange(e.target.value)}
+                    >
+                      {fromOptions.map((t) => (
+                        <option key={t} value={t}>
+                          {t}
+                        </option>
+                      ))}
+                    </Select>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label htmlFor="timeToSelect" className="text-xs font-medium text-muted-foreground">
+                      Time To
+                    </label>
+                    <Select
+                      id="timeToSelect"
+                      value={timeTo}
+                      onChange={(e) => setTimeTo(e.target.value)}
+                    >
+                      {toOptions.map((t) => (
+                        <option key={t} value={t}>
+                          {t}
+                        </option>
+                      ))}
+                    </Select>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label htmlFor="courseNameInput" className="text-xs font-medium text-muted-foreground">
+                    Course Name
+                  </label>
+                  <Input
+                    id="courseNameInput"
+                    placeholder="Course name"
+                    value={courseName}
+                    onChange={(e) => {
+                      setCourseName(e.target.value);
+                      if (error) setError('');
+                    }}
+                    autoComplete="off"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label htmlFor="teacherNameInput" className="text-xs font-medium text-muted-foreground">
+                    Course Teacher
+                  </label>
+                  <Input
+                    id="teacherNameInput"
+                    placeholder="Teacher name"
+                    value={teacherName}
+                    onChange={(e) => {
+                      setTeacherName(e.target.value);
+                      if (error) setError('');
+                    }}
+                    autoComplete="off"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label htmlFor="roomNumberInput" className="text-xs font-medium text-muted-foreground">
+                    Room Number
+                  </label>
+                  <Input
+                    id="roomNumberInput"
+                    placeholder="Room number"
+                    value={roomNumber}
+                    onChange={(e) => {
+                      setRoomNumber(e.target.value);
+                      if (error) setError('');
+                    }}
+                    autoComplete="off"
+                  />
+
+                  {typedRoomStatus && (
+                    <div
+                      className={`mt-2 rounded-md border px-3 py-2 text-xs ${
+                        typedRoomStatus.isAvailable
+                          ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                          : 'border-rose-500/30 bg-rose-500/10 text-rose-600 dark:text-rose-400'
+                      }`}
+                    >
+                      {typedRoomStatus.isAvailable ? (
+                        <span>
+                          <strong>Available:</strong> {typedRoomStatus.id}
+                        </span>
+                      ) : (
+                        <span>
+                          <strong>Occupied:</strong> {typedRoomStatus.id} (
+                          {typedRoomStatus.occupying
+                            .map((occ) => `${occ.course}, ${occ.section}`)
+                            .join('; ')}
+                          )
+                        </span>
+                      )}
+                    </div>
+                  )}
+
+                  {roomStatuses.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 pt-1 max-h-24 overflow-y-auto">
+                      {roomStatuses.map((room) => (
+                        <button
+                          key={room.id}
+                          type="button"
+                          onClick={() => {
+                            setRoomNumber(room.id);
+                            if (error) setError('');
+                          }}
+                          className="cursor-pointer"
+                        >
+                          <Badge variant={room.isAvailable ? 'success' : 'destructive'}>
+                            {room.id}
+                          </Badge>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {error && (
+                  <div
+                    className="rounded-md border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-500"
+                    role="alert"
+                  >
+                    {error}
+                  </div>
+                )}
+
+                <Button type="submit" className="w-full ri-btn-primary">
+                  {editingId ? 'Update Class' : 'Add to Routine'}
+                </Button>
+              </form>
+            </CardContent>
+          </Card>
+
+          {/* Right Panel: Preview + Download PDF */}
+          <Card className="flex flex-col min-h-[480px]" aria-label="Routine Preview">
+            <CardHeader className="flex-row flex-wrap items-center justify-between gap-3 space-y-0 pb-4">
+              <CardTitle>Routine Preview</CardTitle>
+
+              <div className="flex items-center gap-2 flex-wrap">
+                <Select
+                  aria-label="Filter by semester"
+                  className="h-8 w-auto text-xs"
+                  value={filterSemester}
+                  onChange={(e) => handleFilterSemesterChange(e.target.value)}
                 >
+                  <option value="ALL">All Semesters</option>
                   {SEMESTERS.map((sem) => (
                     <option key={sem} value={sem}>
                       {sem}
                     </option>
                   ))}
-                </select>
-              </div>
-
-              <div className="ri-form-group">
-                <label htmlFor="sectionSelect">Section</label>
-                <select
-                  id="sectionSelect"
-                  value={section}
-                  onChange={(e) => setSection(e.target.value)}
+                </Select>
+                <Select
+                  aria-label="Filter by section"
+                  className="h-8 w-auto text-xs"
+                  value={filterSection}
+                  onChange={(e) => setFilterSection(e.target.value)}
                 >
-                  {sectionOptions.map((sec) => (
+                  <option value="ALL">All Sections</option>
+                  {filterSectionOptions.map((sec) => (
                     <option key={sec} value={sec}>
                       Section {sec}
                     </option>
                   ))}
-                </select>
-              </div>
-            </div>
-
-            <div className="ri-form-group">
-              <label htmlFor="daySelect">Day</label>
-              <select
-                id="daySelect"
-                value={day}
-                onChange={(e) => setDay(e.target.value)}
-              >
-                {DAYS.map((d) => (
-                  <option key={d} value={d}>
-                    {d}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="ri-form-row">
-              <div className="ri-form-group">
-                <label htmlFor="timeFromSelect">Time From</label>
-                <select
-                  id="timeFromSelect"
-                  value={timeFrom}
-                  onChange={(e) => handleTimeFromChange(e.target.value)}
+                </Select>
+                <Select
+                  aria-label="Filter by day"
+                  className="h-8 w-auto text-xs"
+                  value={filterDay}
+                  onChange={(e) => setFilterDay(e.target.value)}
                 >
-                  {fromOptions.map((t) => (
-                    <option key={t} value={t}>
-                      {t}
+                  <option value="ALL">All Days</option>
+                  {DAYS.map((d) => (
+                    <option key={d} value={d}>
+                      {d}
                     </option>
                   ))}
-                </select>
-              </div>
-
-              <div className="ri-form-group">
-                <label htmlFor="timeToSelect">Time To</label>
-                <select
-                  id="timeToSelect"
-                  value={timeTo}
-                  onChange={(e) => setTimeTo(e.target.value)}
+                </Select>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="text-muted-foreground hover:text-destructive"
+                  onClick={handleClearAll}
+                  disabled={entries.length === 0}
                 >
-                  {toOptions.map((t) => (
-                    <option key={t} value={t}>
-                      {t}
-                    </option>
-                  ))}
-                </select>
+                  Clear All
+                </Button>
               </div>
-            </div>
+            </CardHeader>
 
-            <div className="ri-form-group">
-              <label htmlFor="courseNameInput">Course Name</label>
-              <input
-                id="courseNameInput"
-                type="text"
-                placeholder="e.g. CSE 101 - Structured Programming"
-                value={courseName}
-                onChange={(e) => {
-                  setCourseName(e.target.value);
-                  if (error) setError('');
-                }}
-                autoComplete="off"
-              />
-            </div>
-
-            <div className="ri-form-group">
-              <label htmlFor="teacherNameInput">Course Teacher</label>
-              <input
-                id="teacherNameInput"
-                type="text"
-                placeholder="e.g. Dr. Md. Rahman"
-                value={teacherName}
-                onChange={(e) => {
-                  setTeacherName(e.target.value);
-                  if (error) setError('');
-                }}
-                autoComplete="off"
-              />
-            </div>
-
-            <div className="ri-form-group">
-              <label htmlFor="roomNumberInput">Room Number</label>
-              <input
-                id="roomNumberInput"
-                type="text"
-                placeholder="Type or pick a room below (e.g. 404, 601)"
-                value={roomNumber}
-                onChange={(e) => {
-                  setRoomNumber(e.target.value);
-                  if (error) setError('');
-                }}
-                autoComplete="off"
-              />
-
-              {/* Live Room Status Banner */}
-              {typedRoomStatus && (
-                <div
-                  className={`ri-room-banner ${
-                    typedRoomStatus.isAvailable ? 'ri-banner-free' : 'ri-banner-busy'
-                  }`}
-                >
-                  {typedRoomStatus.isAvailable ? (
-                    <>
-                      <strong>Available:</strong> Room {typedRoomStatus.id} is free on {day} (
-                      {timeFrom} – {timeTo}).
-                    </>
-                  ) : (
-                    <>
-                      <strong>Occupied:</strong> Room {typedRoomStatus.id} has{' '}
-                      {typedRoomStatus.occupying
-                        .map(
-                          (occ) =>
-                            `${occ.course} (${occ.section}${
-                              occ.teacher ? `, ${occ.teacher}` : ''
-                            }, ${formatTime12(occ.startMin)}–${formatTime12(occ.endMin)})`
-                        )
-                        .join('; ')}
-                      .
-                    </>
-                  )}
-                </div>
-              )}
-
-              {/* Quick-pick room chips synced with Home Page rooms */}
-              <div className="ri-quick-rooms">
-                <span className="ri-quick-label">
-                  Rooms on {day} ({timeFrom} – {timeTo}):
-                </span>
-                <div className="ri-chips-wrap">
-                  {roomStatuses.map((room) => {
-                    const isSelected =
-                      roomNumber.trim().toLowerCase() === room.id.toLowerCase();
-                    return (
-                      <button
-                        key={room.id}
-                        type="button"
-                        className={`ri-chip ${
-                          room.isAvailable ? 'ri-chip-free' : 'ri-chip-busy'
-                        } ${isSelected ? 'ri-chip-selected' : ''}`}
-                        onClick={() => {
-                          setRoomNumber(room.id);
-                          if (error) setError('');
-                        }}
-                        title={
-                          room.isAvailable
-                            ? `Room ${room.id} (${room.type}) is Available`
-                            : `Occupied: ${room.occupying
-                                .map((o) => `${o.course} (${o.section})`)
-                                .join(', ')}`
-                        }
-                      >
-                        <span className="ri-chip-dot" aria-hidden="true" />
-                        {room.id}
-                      </button>
-                    );
-                  })}
-                </div>
+            <CardContent className="flex-1">
+              <div className="rounded-lg border border-border overflow-hidden">
+                {visibleEntries.length > 0 ? (
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Semester</TableHead>
+                        <TableHead>Section</TableHead>
+                        <TableHead>Day</TableHead>
+                        <TableHead>Class Time</TableHead>
+                        <TableHead>Course</TableHead>
+                        <TableHead>Teacher</TableHead>
+                        <TableHead>Room</TableHead>
+                        <TableHead className="text-right">Actions</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {visibleEntries.map((item) => (
+                        <TableRow
+                          key={item.id}
+                          data-state={editingId === item.id ? 'selected' : undefined}
+                        >
+                          <TableCell>
+                            <Badge variant="outline">{item.semester}</Badge>
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant="secondary">{item.section || '-'}</Badge>
+                          </TableCell>
+                          <TableCell className="text-xs">{item.day || '-'}</TableCell>
+                          <TableCell className="whitespace-nowrap text-xs font-medium">
+                            {item.classTime}
+                          </TableCell>
+                          <TableCell className="font-medium">{item.courseName}</TableCell>
+                          <TableCell className="text-muted-foreground">{item.teacherName}</TableCell>
+                          <TableCell>
+                            <Badge variant="outline">{item.roomNumber}</Badge>
+                          </TableCell>
+                          <TableCell className="text-right whitespace-nowrap">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => handleEdit(item)}
+                              title="Edit"
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              className="text-muted-foreground hover:text-destructive"
+                              onClick={() => handleDelete(item.id)}
+                              title="Delete"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                ) : (
+                  <div className="py-16 text-center text-sm text-muted-foreground">
+                    No classes added yet
+                  </div>
+                )}
               </div>
-            </div>
+            </CardContent>
 
-            {error && (
-              <p className="ri-form-error" role="alert">
-                {error}
-              </p>
-            )}
-
-            <button type="submit" className="ri-btn-primary">
-              {editingId ? 'Update Class' : 'Add to Routine'}
-            </button>
-          </form>
-        </section>
-
-        {/* Right Panel: Live One-Line Preview + Download PDF */}
-        <section className="ri-card ri-preview-card" aria-label="Routine Preview">
-          <div className="ri-card-header ri-preview-header">
-            <div>
-              <h2>Routine Preview</h2>
-              <p className="ri-hint">
-                Each added class appears on one line below and updates the Home Page automatically.
-              </p>
-            </div>
-            <div className="ri-preview-controls">
-              <select
-                aria-label="Filter by semester"
-                value={filterSemester}
-                onChange={(e) => handleFilterSemesterChange(e.target.value)}
-              >
-                <option value="ALL">All Semesters</option>
-                {SEMESTERS.map((sem) => (
-                  <option key={sem} value={sem}>
-                    {sem}
-                  </option>
-                ))}
-              </select>
-              <select
-                aria-label="Filter by section"
-                value={filterSection}
-                onChange={(e) => setFilterSection(e.target.value)}
-              >
-                <option value="ALL">All Sections</option>
-                {filterSectionOptions.map((sec) => (
-                  <option key={sec} value={sec}>
-                    Section {sec}
-                  </option>
-                ))}
-              </select>
-              <select
-                aria-label="Filter by day"
-                value={filterDay}
-                onChange={(e) => setFilterDay(e.target.value)}
-              >
-                <option value="ALL">All Days</option>
-                {DAYS.map((d) => (
-                  <option key={d} value={d}>
-                    {d}
-                  </option>
-                ))}
-              </select>
-              <button
+            <CardFooter className="justify-end border-t border-border pt-4">
+              <Button
                 type="button"
-                className="ri-btn-ghost ri-btn-danger-text"
-                onClick={handleClearAll}
-                disabled={entries.length === 0}
+                size="sm"
+                onClick={handleDownloadPdf}
+                disabled={visibleEntries.length === 0}
               >
-                Clear All
-              </button>
-            </div>
-          </div>
-
-          <div className="ri-table-wrapper">
-            {visibleEntries.length > 0 ? (
-              <table className="ri-table">
-                <thead>
-                  <tr>
-                    <th>Semester</th>
-                    <th>Section</th>
-                    <th>Day</th>
-                    <th>Class Time</th>
-                    <th>Course Name</th>
-                    <th>Course Teacher</th>
-                    <th>Room No.</th>
-                    <th className="ri-actions-col">Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {visibleEntries.map((item) => (
-                    <tr key={item.id} className={editingId === item.id ? 'ri-editing-row' : ''}>
-                      <td>
-                        <span className="ri-sem-pill">{item.semester}</span>
-                      </td>
-                      <td>
-                        <span className="ri-sec-pill">{item.section || '-'}</span>
-                      </td>
-                      <td>{item.day || '-'}</td>
-                      <td className="ri-time-cell">{item.classTime}</td>
-                      <td className="ri-course-cell">{item.courseName}</td>
-                      <td>{item.teacherName}</td>
-                      <td>
-                        <span className="ri-room-pill">{item.roomNumber}</span>
-                      </td>
-                      <td className="ri-actions-col">
-                        <div className="ri-row-actions">
-                          <button
-                            type="button"
-                            className="ri-icon-btn"
-                            onClick={() => handleEdit(item)}
-                          >
-                            Edit
-                          </button>
-                          <button
-                            type="button"
-                            className="ri-icon-btn ri-icon-btn-danger"
-                            onClick={() => handleDelete(item.id)}
-                          >
-                            Delete
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            ) : (
-              <div className="ri-empty-state">
-                <p className="ri-empty-title">
-                  {entries.length === 0
-                    ? 'No custom classes added yet'
-                    : 'No classes match the selected filters'}
-                </p>
-                <p className="ri-empty-desc">
-                  Add a class on the left—it will appear here and immediately mark that room as
-                  occupied on the Room Availability Home Page.
-                </p>
-              </div>
-            )}
-          </div>
-
-          <div className="ri-preview-footer">
-            <button
-              type="button"
-              className="ri-btn-download"
-              onClick={handleDownloadPdf}
-              disabled={visibleEntries.length === 0}
-            >
-              <svg
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                <polyline points="7 10 12 15 17 10" />
-                <line x1="12" y1="15" x2="12" y2="3" />
-              </svg>
-              Download PDF
-            </button>
-          </div>
-        </section>
-      </main>
+                <Download className="h-4 w-4" />
+                Download PDF
+              </Button>
+            </CardFooter>
+          </Card>
+        </main>
       )}
     </div>
   );
 }
-

@@ -374,7 +374,310 @@ if (process.env.NODE_ENV === 'production') {
 } else {
   app.get('/', (_req, res) => {
     res.send(
-      '<h2>NeonDB API Server is running</h2><p>Open the app at <a href="http://localhost:5173">http://localhost:5173</a></p><p>Health check: <a href="/api/health">/api/health</a> | Entries: <a href="/api/entries">/api/entries</a></p>'
+      `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NeonDB API Server</title>
+
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: 'Inter', sans-serif;
+    min-height: 100vh;
+    background: #080d18;
+    color: #f1f5f9;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    overflow-x: hidden;
+}
+
+body::before {
+    content: "";
+    position: fixed;
+    width: 500px;
+    height: 500px;
+    background: #00e5a0;
+    filter: blur(180px);
+    opacity: 0.09;
+    top: -200px;
+    right: -100px;
+    pointer-events: none;
+}
+
+.container {
+    width: 100%;
+    max-width: 760px;
+    position: relative;
+}
+
+.header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 55px;
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.logo {
+    width: 43px;
+    height: 43px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #00e5a0, #00a878);
+    display: grid;
+    place-items: center;
+    color: #07140f;
+    font-size: 23px;
+    font-weight: 800;
+}
+
+.brand h3 {
+    font-size: 17px;
+    font-weight: 700;
+}
+
+.brand p {
+    font-size: 11px;
+    color: #64748b;
+    margin-top: 4px;
+}
+
+.status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: #34d399;
+    background: #0b2822;
+    border: 1px solid #145c48;
+    border-radius: 30px;
+    padding: 9px 14px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.dot {
+    width: 7px;
+    height: 7px;
+    background: #34d399;
+    border-radius: 50%;
+    box-shadow: 0 0 10px #34d399;
+}
+
+.hero {
+    text-align: center;
+    margin-bottom: 42px;
+}
+
+.hero-icon {
+    font-size: 48px;
+    margin-bottom: 22px;
+}
+
+.hero h1 {
+    font-size: clamp(30px, 6vw, 45px);
+    font-weight: 800;
+    letter-spacing: -1.8px;
+    margin-bottom: 14px;
+}
+
+.hero h1 span {
+    color: #34d399;
+}
+
+.hero p {
+    color: #94a3b8;
+    font-size: 14px;
+    line-height: 1.8;
+}
+
+.dashboard {
+    background: #101827;
+    border: 1px solid #253248;
+    border-radius: 18px;
+    padding: 25px;
+    box-shadow: 0 20px 70px #00000040;
+}
+
+.section-title {
+    font-size: 13px;
+    color: #94a3b8;
+    font-weight: 600;
+    margin-bottom: 17px;
+}
+
+.endpoint {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 15px;
+    padding: 17px;
+    background: #151f30;
+    border: 1px solid #29364a;
+    border-radius: 12px;
+    margin-bottom: 12px;
+    text-decoration: none;
+    color: white;
+    transition: .2s;
+}
+
+.endpoint:hover {
+    border-color: #34d399;
+    background: #192b32;
+    transform: translateY(-2px);
+}
+
+.endpoint-info {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+}
+
+.endpoint-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    background: #19372f;
+    color: #34d399;
+    display: grid;
+    place-items: center;
+    font-size: 18px;
+}
+
+.endpoint h4 {
+    font-size: 13px;
+    margin-bottom: 5px;
+}
+
+.endpoint p {
+    font-size: 11px;
+    color: #64748b;
+}
+
+.arrow {
+    color: #64748b;
+    font-size: 19px;
+}
+
+.method {
+    color: #34d399;
+    font-size: 10px;
+    font-weight: 700;
+    background: #19372f;
+    padding: 6px 9px;
+    border-radius: 5px;
+}
+
+.footer {
+    text-align: center;
+    margin-top: 28px;
+    color: #64748b;
+    font-size: 11px;
+}
+
+.footer span {
+    color: #34d399;
+}
+
+@media(max-width: 480px) {
+    .header { margin-bottom: 42px; }
+    .dashboard { padding: 17px; }
+    .endpoint { padding: 13px; }
+    .brand h3 { font-size: 14px; }
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <header class="header">
+        <div class="brand">
+            <div class="logo">N</div>
+            <div>
+                <h3>NeonDB API</h3>
+                <p>BACKEND MANAGEMENT</p>
+            </div>
+        </div>
+
+        <div class="status">
+            <span class="dot"></span>
+            Operational
+        </div>
+    </header>
+
+    <main>
+        <section class="hero">
+            <div class="hero-icon">⚡</div>
+            <h1>API Server is <span>Running.</span></h1>
+            <p>
+                Your backend is up and running successfully.<br>
+                Everything is ready. Start building something amazing.
+            </p>
+        </section>
+
+        <section class="dashboard">
+            <div class="section-title">QUICK ACCESS</div>
+
+            <a class="endpoint" href="http://localhost:5173">
+                <div class="endpoint-info">
+                    <div class="endpoint-icon">◈</div>
+                    <div>
+                        <h4>Frontend Application</h4>
+                        <p>Open your web application</p>
+                    </div>
+                </div>
+                <span class="arrow">↗</span>
+            </a>
+
+            <a class="endpoint" href="/api/health">
+                <div class="endpoint-info">
+                    <div class="endpoint-icon">♥</div>
+                    <div>
+                        <h4>Health Check</h4>
+                        <p>/api/health</p>
+                    </div>
+                </div>
+                <span class="method">GET</span>
+            </a>
+
+            <a class="endpoint" href="/api/entries">
+                <div class="endpoint-info">
+                    <div class="endpoint-icon">⌘</div>
+                    <div>
+                        <h4>API Entries</h4>
+                        <p>/api/entries</p>
+                    </div>
+                </div>
+                <span class="method">GET</span>
+            </a>
+        </section>
+    </main>
+
+    <footer class="footer">
+        Powered by <span>NeonDB</span> · Backend API Dashboard
+    </footer>
+
+</div>
+
+</body>
+</html>
+`
     );
   });
 }

@@ -1,4 +1,8 @@
 import { useState } from 'react';
+import { Lock } from 'lucide-react';
+import { Button } from './ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
+import { Input } from './ui/input';
 
 export default function AdminLoginPanel({ onLogin }) {
   const [username, setUsername] = useState('');
@@ -10,7 +14,7 @@ export default function AdminLoginPanel({ onLogin }) {
     e.preventDefault();
     const trimmedUser = username.trim();
     if (!trimmedUser || !password) {
-      setError('Please enter both username and password.');
+      setError('Enter username and password.');
       return;
     }
 
@@ -19,86 +23,74 @@ export default function AdminLoginPanel({ onLogin }) {
     try {
       await onLogin(trimmedUser, password);
     } catch (err) {
-      setError(err.message || 'Login failed.');
+      setError(err.message || 'Invalid credentials.');
     } finally {
       setSubmitting(false);
     }
   }
 
   return (
-    <div className="ri-login-wrap">
-      <section className="ri-card ri-login-card" aria-label="Admin Login">
-        <div className="ri-login-head">
-          <div className="ri-login-icon" aria-hidden="true">
-            <svg
-              width="24"
-              height="24"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
-              <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-            </svg>
+    <div className="flex justify-center py-14 px-4">
+      <Card className="w-full max-w-sm">
+        <CardHeader className="space-y-1">
+          <div className="flex items-center gap-2">
+            <div className="flex h-8 w-8 items-center justify-center rounded-md border border-border bg-muted">
+              <Lock className="h-4 w-4 text-muted-foreground" />
+            </div>
+            <CardTitle>Admin Sign In</CardTitle>
           </div>
-          <h2>Admin Login Required</h2>
-          <p className="ri-hint">
-            Sign in with your NeonDB admin account to add, edit, or delete routine entries.
-          </p>
-        </div>
+        </CardHeader>
 
-        <form onSubmit={handleSubmit} noValidate>
-          <div className="ri-form-group">
-            <label htmlFor="adminUsername">Username</label>
-            <input
-              id="adminUsername"
-              type="text"
-              placeholder="admin"
-              value={username}
-              onChange={(e) => {
-                setUsername(e.target.value);
-                if (error) setError('');
-              }}
-              autoComplete="username"
-              autoFocus
-            />
-          </div>
+        <CardContent>
+          <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+            <div className="space-y-1.5">
+              <label htmlFor="adminUsername" className="text-xs font-medium text-muted-foreground">
+                Username
+              </label>
+              <Input
+                id="adminUsername"
+                type="text"
+                value={username}
+                onChange={(e) => {
+                  setUsername(e.target.value);
+                  if (error) setError('');
+                }}
+                autoComplete="username"
+                autoFocus
+              />
+            </div>
 
-          <div className="ri-form-group">
-            <label htmlFor="adminPassword">Password</label>
-            <input
-              id="adminPassword"
-              type="password"
-              placeholder="Enter admin password"
-              value={password}
-              onChange={(e) => {
-                setPassword(e.target.value);
-                if (error) setError('');
-              }}
-              autoComplete="current-password"
-            />
-          </div>
+            <div className="space-y-1.5">
+              <label htmlFor="adminPassword" className="text-xs font-medium text-muted-foreground">
+                Password
+              </label>
+              <Input
+                id="adminPassword"
+                type="password"
+                value={password}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  if (error) setError('');
+                }}
+                autoComplete="current-password"
+              />
+            </div>
 
-          {error && (
-            <p className="ri-form-error" role="alert">
-              {error}
-            </p>
-          )}
+            {error && (
+              <div
+                className="rounded-md border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-500"
+                role="alert"
+              >
+                {error}
+              </div>
+            )}
 
-          <button type="submit" className="ri-btn-primary" disabled={submitting}>
-            {submitting ? 'Signing in...' : 'Sign In as Admin'}
-          </button>
-        </form>
-
-        <p className="ri-login-note">
-          Default seeded credentials: <code>admin</code> / <code>admin123</code> (configurable via{' '}
-          <code>ADMIN_USERNAME</code> &amp; <code>ADMIN_PASSWORD</code> in <code>.env</code>).
-        </p>
-      </section>
+            <Button type="submit" className="w-full" disabled={submitting}>
+              {submitting ? 'Signing in...' : 'Sign In'}
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
     </div>
   );
 }
-

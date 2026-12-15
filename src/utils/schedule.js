@@ -116,8 +116,9 @@ export function buildRoomsForDay(day = DEFAULT_DAY, customEntries = []) {
       const numeric = parseInt(roomId, 10);
       const inferredFloor =
         !Number.isNaN(numeric) && numeric >= 100 ? Math.floor(numeric / 100) : 0;
+      const isLab = entry.roomType === "Lab" || /lab/i.test(roomId);
       metaMap[roomId] = {
-        type: /lab/i.test(roomId) ? "lab" : "classroom",
+        type: isLab ? "lab" : "classroom",
         floor: inferredFloor,
         label: /^\d+$/.test(roomId) ? `Room ${roomId}` : roomId,
       };

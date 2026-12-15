@@ -63,8 +63,14 @@ async function ensureTables() {
       course_name TEXT NOT NULL,
       teacher_name TEXT NOT NULL,
       room_number TEXT NOT NULL,
+      room_type TEXT NOT NULL DEFAULT 'Class',
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
+  `;
+
+  await db`
+    ALTER TABLE routine_entries
+    ADD COLUMN IF NOT EXISTS room_type TEXT NOT NULL DEFAULT 'Class';
   `;
 
   await db`
@@ -147,6 +153,7 @@ function mapRow(row) {
     courseName: row.course_name,
     teacherName: row.teacher_name,
     roomNumber: row.room_number,
+    roomType: row.room_type || 'Class',
   };
 }
 
@@ -233,7 +240,7 @@ app.get('/api/entries', async (_req, res) => {
     }
     const db = getSql();
     const rows = await db`
-      SELECT id, semester, section, day, time_from, time_to, class_time, course_name, teacher_name, room_number
+      SELECT id, semester, section, day, time_from, time_to, class_time, course_name, teacher_name, room_number, room_type
       FROM routine_entries
       ORDER BY created_at ASC;
     `;
@@ -257,20 +264,22 @@ app.post('/api/entries', requireAdmin, async (req, res) => {
       courseName,
       teacherName,
       roomNumber,
+      roomType,
     } = req.body;
 
     if (!id || !semester || !section || !day || !timeFrom || !timeTo || !courseName || !teacherName || !roomNumber) {
       return res.status(400).json({ error: 'Missing required routine entry fields.' });
     }
 
+    const normalizedType = roomType === 'Lab' ? 'Lab' : 'Class';
     const db = getSql();
     const rows = await db`
       INSERT INTO routine_entries (
-        id, semester, section, day, time_from, time_to, class_time, course_name, teacher_name, room_number
+        id, semester, section, day, time_from, time_to, class_time, course_name, teacher_name, room_number, room_type
       ) VALUES (
-        ${id}, ${semester}, ${section}, ${day}, ${timeFrom}, ${timeTo}, ${classTime}, ${courseName}, ${teacherName}, ${roomNumber}
+        ${id}, ${semester}, ${section}, ${day}, ${timeFrom}, ${timeTo}, ${classTime}, ${courseName}, ${teacherName}, ${roomNumber}, ${normalizedType}
       )
-      RETURNING id, semester, section, day, time_from, time_to, class_time, course_name, teacher_name, room_number;
+      RETURNING id, semester, section, day, time_from, time_to, class_time, course_name, teacher_name, room_number, room_type;
     `;
     return res.status(201).json(mapRow(rows[0]));
   } catch (err) {
@@ -287,14 +296,15 @@ app.post('/api/entries/bulk', requireAdmin, async (req, res) => {
       if (!item.id || !item.semester || !item.day || !item.timeFrom || !item.timeTo || !item.courseName || !item.teacherName || !item.roomNumber) {
         continue;
       }
+      const normalizedType = item.roomType === 'Lab' ? 'Lab' : 'Class';
       const rows = await db`
         INSERT INTO routine_entries (
-          id, semester, section, day, time_from, time_to, class_time, course_name, teacher_name, room_number
+          id, semester, section, day, time_from, time_to, class_time, course_name, teacher_name, room_number, room_type
         ) VALUES (
-          ${item.id}, ${item.semester}, ${item.section || 'A'}, ${item.day}, ${item.timeFrom}, ${item.timeTo}, ${item.classTime || `${item.timeFrom} - ${item.timeTo}`}, ${item.courseName}, ${item.teacherName}, ${item.roomNumber}
+          ${item.id}, ${item.semester}, ${item.section || 'A'}, ${item.day}, ${item.timeFrom}, ${item.timeTo}, ${item.classTime || `${item.timeFrom} - ${item.timeTo}`}, ${item.courseName}, ${item.teacherName}, ${item.roomNumber}, ${normalizedType}
         )
         ON CONFLICT (id) DO NOTHING
-        RETURNING id, semester, section, day, time_from, time_to, class_time, course_name, teacher_name, room_number;
+        RETURNING id, semester, section, day, time_from, time_to, class_time, course_name, teacher_name, room_number, room_type;
       `;
       if (rows[0]) inserted.push(mapRow(rows[0]));
     }
@@ -317,8 +327,10 @@ app.put('/api/entries/:id', requireAdmin, async (req, res) => {
       courseName,
       teacherName,
       roomNumber,
+      roomType,
     } = req.body;
 
+    const normalizedType = roomType === 'Lab' ? 'Lab' : 'Class';
     const db = getSql();
     const rows = await db`
       UPDATE routine_entries
@@ -331,9 +343,10 @@ app.put('/api/entries/:id', requireAdmin, async (req, res) => {
         class_time = ${classTime},
         course_name = ${courseName},
         teacher_name = ${teacherName},
-        room_number = ${roomNumber}
+        room_number = ${roomNumber},
+        room_type = ${normalizedType}
       WHERE id = ${id}
-      RETURNING id, semester, section, day, time_from, time_to, class_time, course_name, teacher_name, room_number;
+      RETURNING id, semester, section, day, time_from, time_to, class_time, course_name, teacher_name, room_number, room_type;
     `;
 
     if (rows.length === 0) {

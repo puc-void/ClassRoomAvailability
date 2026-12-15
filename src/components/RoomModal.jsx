@@ -1,116 +1,107 @@
-import { useEffect } from "react";
-import { formatDuration, formatTime12 } from "../utils/schedule.js";
+import { Clock, FlaskConical, GraduationCap, User } from 'lucide-react';
+import { formatDuration, formatTime12 } from '../utils/schedule.js';
+import { Badge } from './ui/badge';
+import { Button } from './ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from './ui/dialog';
 
-export default function RoomModal({ room, selectedDay = "Saturday", onClose }) {
-  useEffect(() => {
-    if (!room) return;
-    const onKeyDown = (e) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [room, onClose]);
-
-  if (!room) return null;
-
+export default function RoomModal({ room, onClose }) {
   return (
-    <div
-      className="modal-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="modalRoomTitle"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <div className="modal-card">
-        <div className="modal-header">
-          <div>
-            <div className="modal-badges">
-              {room.type === "lab" ? (
-                <span className="tag tag-lab">Lab Room</span>
-              ) : (
-                <span className="tag tag-classroom">Classroom</span>
+    <Dialog open={Boolean(room)} onOpenChange={(open) => !open && onClose()}>
+      {room && (
+        <DialogContent onClose={onClose} className="max-w-xl">
+          <DialogHeader>
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <DialogTitle>{room.label}</DialogTitle>
+              <Badge variant="outline" className="gap-1">
+                {room.type === 'lab' ? (
+                  <FlaskConical className="h-3 w-3 text-violet-500" />
+                ) : (
+                  <GraduationCap className="h-3 w-3 text-indigo-500" />
+                )}
+                {room.type === 'lab' ? 'Lab' : 'Class'}
+              </Badge>
+              {room.floor > 0 && (
+                <Badge variant="secondary">Floor {room.floor}</Badge>
               )}
-              <span className="tag tag-floor">{room.floor}th Floor</span>
+              <Badge variant={room.isAvailable ? 'success' : 'destructive'}>
+                {room.isAvailable ? 'Available' : 'Occupied'}
+              </Badge>
             </div>
-            <h2 id="modalRoomTitle">{room.label}</h2>
-            <p className="modal-subtitle">
-              {room.note
-                ? `${room.note} · ${room.classes.length} scheduled class(es) on ${selectedDay}`
-                : `${room.classes.length} scheduled class(es) on ${selectedDay}`}
-            </p>
-          </div>
-          <button
-            type="button"
-            className="close-modal-btn"
-            onClick={onClose}
-            aria-label="Close modal"
-          >
-            <svg
-              width="20"
-              height="20"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-            >
-              <line x1="18" y1="6" x2="6" y2="18" />
-              <line x1="6" y1="6" x2="18" y2="18" />
-            </svg>
-          </button>
-        </div>
+          </DialogHeader>
 
-        <div className="modal-body">
-          <div className="modal-section">
-            <h3>Free Time Windows ({selectedDay})</h3>
-            <div className="free-windows-list">
-              {room.freeWindows.length === 0 ? (
-                <p className="modal-subtitle">
-                  No free windows between 8:30 AM and 5:30 PM.
-                </p>
-              ) : (
-                room.freeWindows.map((w, idx) => (
-                  <div className="free-window-item" key={idx}>
-                    <span className="free-window-time">
-                      {formatTime12(w.startMin)} – {formatTime12(w.endMin)}
-                    </span>
-                    <span className="free-window-dur">
-                      Free for {formatDuration(w.endMin - w.startMin)}
-                    </span>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
-
-          <div className="modal-section">
-            <h3>Scheduled Classes</h3>
-            <div className="schedule-list">
+          <div className="space-y-5">
+            <div>
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2.5">
+                Scheduled Classes ({room.classes.length})
+              </h3>
               {room.classes.length === 0 ? (
-                <p className="modal-subtitle">No classes scheduled.</p>
+                <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-4 text-sm text-emerald-700 dark:text-emerald-400">
+                  No classes scheduled for this day.
+                </div>
               ) : (
-                room.classes.map((c, idx) => (
-                  <div className="schedule-item" key={`${c.section}-${c.start}-${idx}`}>
-                    <div className="schedule-item-left">
-                      <span className="schedule-item-course">
-                        {c.course} &middot; Sec {c.section} ({c.semester} Sem)
-                      </span>
-                      <span className="schedule-item-meta">
-                        Instructor: {c.teacher}
+                <div className="space-y-2">
+                  {room.classes.map((cls, idx) => (
+                    <div
+                      key={`${cls.course}-${cls.start}-${idx}`}
+                      className="flex items-center justify-between gap-3 rounded-xl border border-border bg-muted/40 px-3.5 py-2.5"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="font-semibold text-sm truncate">
+                            {cls.course}
+                          </span>
+                          <Badge variant="secondary">{cls.section}</Badge>
+                        </div>
+                        <p className="flex items-center gap-1 text-xs text-muted-foreground mt-0.5">
+                          <User className="h-3 w-3" />
+                          {cls.teacher}
+                        </p>
+                      </div>
+                      <span className="text-xs font-medium whitespace-nowrap text-muted-foreground">
+                        {formatTime12(cls.startMin)} – {formatTime12(cls.endMin)}
                       </span>
                     </div>
-                    <span className="schedule-item-time">
-                      {formatTime12(c.startMin)} – {formatTime12(c.endMin)}
-                    </span>
-                  </div>
-                ))
+                  ))}
+                </div>
               )}
             </div>
+
+            <div>
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2.5">
+                Free Windows
+              </h3>
+              <div className="flex flex-wrap gap-2">
+                {room.freeWindows.map((win, idx) => (
+                  <div
+                    key={idx}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400"
+                  >
+                    <Clock className="h-3.5 w-3.5" />
+                    <span>
+                      {formatTime12(win.startMin)} – {formatTime12(win.endMin)}
+                    </span>
+                    <span className="opacity-75">
+                      ({formatDuration(win.endMin - win.startMin)})
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
-        </div>
-      </div>
-    </div>
+
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>
+              Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      )}
+    </Dialog>
   );
 }
-

@@ -180,9 +180,10 @@ async function applyRoutineToPage(data) {
   // If user is on the Room Availability Home Page, switch to Routine Inputter tab first
   if (!document.getElementById('courseNameInput')) {
     const navButtons = Array.from(document.querySelectorAll('.page-nav-btn'));
-    const inputterBtn = navButtons.find((btn) =>
-      btn.textContent.toLowerCase().includes('routine inputter')
-    );
+    const inputterBtn = navButtons.find((btn) => {
+      const txt = btn.textContent.toLowerCase();
+      return txt.includes('admin panel') || txt.includes('routine inputter');
+    });
     if (inputterBtn) {
       inputterBtn.click();
       await sleep(60);

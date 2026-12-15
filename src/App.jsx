@@ -1,13 +1,30 @@
-import { useEffect, useState } from 'react';
-import RoomAvailabilityPage from './pages/RoomAvailabilityPage.jsx';
-import RoutineInputterPage from './pages/RoutineInputterPage.jsx';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { Skeleton } from './components/ui/skeleton';
+
+const RoomAvailabilityPage = lazy(() => import('./pages/RoomAvailabilityPage.jsx'));
+const RoutineInputterPage = lazy(() => import('./pages/RoutineInputterPage.jsx'));
 
 const ADMIN_TOKEN_KEY = 'routine_admin_token';
+
+function PageFallback() {
+  return (
+    <div className="mx-auto max-w-7xl px-4 sm:px-6 py-4 space-y-6">
+      <Skeleton className="h-16 w-full rounded-2xl" />
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <Skeleton className="h-24 w-full rounded-xl" />
+        <Skeleton className="h-24 w-full rounded-xl" />
+        <Skeleton className="h-24 w-full rounded-xl" />
+        <Skeleton className="h-24 w-full rounded-xl" />
+      </div>
+      <Skeleton className="h-64 w-full rounded-xl" />
+    </div>
+  );
+}
 
 export default function App() {
   const [activePage, setActivePage] = useState('home'); // 'home' | 'inputter'
   const [theme, setTheme] = useState(
-    () => localStorage.getItem('sat-room-theme') || 'dark'
+    () => localStorage.getItem('sat-room-theme') || 'light'
   );
   const [customEntries, setCustomEntries] = useState([]);
   const [dbStatus, setDbStatus] = useState('loading'); // 'loading' | 'connected' | 'error'
@@ -23,44 +40,53 @@ export default function App() {
     localStorage.setItem('sat-room-theme', theme);
   }, [theme]);
 
+  const loadEntries = useCallback(async () => {
+    setDbStatus('loading');
+    try {
+      const entriesRes = await fetch('/api/entries');
+      if (!entriesRes.ok) throw new Error('Failed to fetch entries from NeonDB');
+      const rows = await entriesRes.json();
+      if (Array.isArray(rows)) {
+        setCustomEntries(rows);
+        setDbStatus('connected');
+      }
+    } catch {
+      setDbStatus('error');
+    }
+  }, []);
+
+  useEffect(() => {
+    loadEntries();
+  }, [loadEntries]);
+
   useEffect(() => {
     let cancelled = false;
-    async function loadInitialData() {
+    async function verifySession() {
+      if (!adminToken) {
+        setAuthChecking(false);
+        return;
+      }
       try {
-        const entriesRes = await fetch('/api/entries');
-        if (!entriesRes.ok) throw new Error('Failed to fetch entries from NeonDB');
-        const rows = await entriesRes.json();
-        if (!cancelled && Array.isArray(rows)) {
-          setCustomEntries(rows);
-          setDbStatus('connected');
+        const meRes = await fetch('/api/auth/me', {
+          headers: { Authorization: `Bearer ${adminToken}` },
+        });
+        const me = await meRes.json();
+        if (!cancelled) {
+          if (me.authenticated) {
+            setAdminUser(me.username);
+          } else {
+            localStorage.removeItem(ADMIN_TOKEN_KEY);
+            setAdminToken('');
+            setAdminUser(null);
+          }
         }
       } catch {
-        if (!cancelled) setDbStatus('error');
+        if (!cancelled) setAdminUser(null);
+      } finally {
+        if (!cancelled) setAuthChecking(false);
       }
-
-      if (adminToken) {
-        try {
-          const meRes = await fetch('/api/auth/me', {
-            headers: { Authorization: `Bearer ${adminToken}` },
-          });
-          const me = await meRes.json();
-          if (!cancelled) {
-            if (me.authenticated) {
-              setAdminUser(me.username);
-            } else {
-              localStorage.removeItem(ADMIN_TOKEN_KEY);
-              setAdminToken('');
-              setAdminUser(null);
-            }
-          }
-        } catch {
-          if (!cancelled) setAdminUser(null);
-        }
-      }
-      if (!cancelled) setAuthChecking(false);
     }
-
-    loadInitialData();
+    verifySession();
     return () => {
       cancelled = true;
     };
@@ -112,7 +138,7 @@ export default function App() {
     });
     if (res.status === 401) {
       handleLogout();
-      throw new Error('Session expired. Please log in again.');
+      throw new Error('Session expired. Please sign in again.');
     }
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
@@ -130,7 +156,7 @@ export default function App() {
     });
     if (res.status === 401) {
       handleLogout();
-      throw new Error('Session expired. Please log in again.');
+      throw new Error('Session expired. Please sign in again.');
     }
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
@@ -168,34 +194,36 @@ export default function App() {
     setCustomEntries([]);
   }
 
-  if (activePage === 'inputter') {
-    return (
-      <RoutineInputterPage
-        entries={customEntries}
-        onCreateEntry={handleCreateEntry}
-        onUpdateEntry={handleUpdateEntry}
-        onDeleteEntry={handleDeleteEntry}
-        onClearEntries={handleClearEntries}
-        dbStatus={dbStatus}
-        adminUser={adminUser}
-        authChecking={authChecking}
-        onLogin={handleLogin}
-        onLogout={handleLogout}
-        theme={theme}
-        setTheme={setTheme}
-        activePage={activePage}
-        setActivePage={setActivePage}
-      />
-    );
-  }
-
   return (
-    <RoomAvailabilityPage
-      customEntries={customEntries}
-      theme={theme}
-      setTheme={setTheme}
-      activePage={activePage}
-      setActivePage={setActivePage}
-    />
+    <Suspense fallback={<PageFallback />}>
+      {activePage === 'inputter' ? (
+        <RoutineInputterPage
+          entries={customEntries}
+          onCreateEntry={handleCreateEntry}
+          onUpdateEntry={handleUpdateEntry}
+          onDeleteEntry={handleDeleteEntry}
+          onClearEntries={handleClearEntries}
+          dbStatus={dbStatus}
+          adminUser={adminUser}
+          authChecking={authChecking}
+          onLogin={handleLogin}
+          onLogout={handleLogout}
+          theme={theme}
+          setTheme={setTheme}
+          activePage={activePage}
+          setActivePage={setActivePage}
+        />
+      ) : (
+        <RoomAvailabilityPage
+          customEntries={customEntries}
+          dbStatus={dbStatus}
+          onRetryLoad={loadEntries}
+          theme={theme}
+          setTheme={setTheme}
+          activePage={activePage}
+          setActivePage={setActivePage}
+        />
+      )}
+    </Suspense>
   );
 }

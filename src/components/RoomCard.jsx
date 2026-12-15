@@ -1,131 +1,109 @@
+import { Clock, FlaskConical, GraduationCap, MapPin, User } from 'lucide-react';
 import {
-  DAY_END_MIN,
-  DAY_START_MIN,
-  DAY_TOTAL_MIN,
   formatDuration,
   formatTime12,
   getCurrentFreeWindow,
   getNextClass,
-  getNextFreeWindow,
-} from "../utils/schedule.js";
+} from '../utils/schedule.js';
+import { Badge } from './ui/badge';
+import { Card } from './ui/card';
 
-export default function RoomCard({ room, markerMin, selectedDay = "Saturday", onSelect }) {
-  const markerPct = Math.max(
-    0,
-    Math.min(100, ((markerMin - DAY_START_MIN) / DAY_TOTAL_MIN) * 100)
-  );
-  const currentFreeWin = getCurrentFreeWindow(room, markerMin);
-  const nextFreeWin = getNextFreeWindow(room, markerMin);
-  const nextClass = getNextClass(room, markerMin);
+export default function RoomCard({ room, referenceMin, onSelect }) {
+  const { isAvailable, occupying } = room;
+  const nextClass = getNextClass(room, referenceMin);
+  const currentFree = isAvailable ? getCurrentFreeWindow(room, referenceMin) : null;
 
   return (
-    <article
-      className={`room-card ${room.isAvailable ? "is-available" : "is-occupied"}`}
+    <Card
+      role="button"
+      tabIndex={0}
       onClick={() => onSelect(room)}
       onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
+        if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
           onSelect(room);
         }
       }}
-      tabIndex={0}
-      role="button"
-      aria-label={`View schedule for ${room.label}`}
+      className={`group cursor-pointer p-4 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+        isAvailable
+          ? 'hover:border-emerald-500/40'
+          : 'hover:border-rose-500/40'
+      }`}
     >
-      <div className="card-top">
-        <div className="room-title-wrap">
-          <span className="room-number">{room.label}</span>
-          <div className="room-tags">
-            {room.type === "lab" ? (
-              <span className="tag tag-lab">Lab Room</span>
-            ) : (
-              <span className="tag tag-classroom">Classroom</span>
-            )}
-            <span className="tag tag-floor">{room.floor}th Floor</span>
-          </div>
-        </div>
-        <span className={`status-pill ${room.isAvailable ? "available" : "occupied"}`}>
-          {room.isAvailable ? "Available" : "Occupied"}
-        </span>
-      </div>
-
-      <div className="card-body">
-        {!room.isAvailable ? (
-          <>
-            {room.occupying.map((c, idx) => (
-              <div className="current-class-box" key={`${c.section}-${c.start}-${idx}`}>
-                <div className="class-course">
-                  {c.course} &middot; Sec {c.section}
-                </div>
-                <div className="class-meta">
-                  {c.teacher} &middot; {formatTime12(c.startMin)} – {formatTime12(c.endMin)}
-                </div>
-              </div>
-            ))}
-            <div className="next-free-line">
-              {nextFreeWin ? (
-                <>
-                  Next free:{" "}
-                  <span className="free-time-badge">
-                    {formatTime12(nextFreeWin.startMin)} – {formatTime12(nextFreeWin.endMin)}
-                  </span>{" "}
-                  ({formatDuration(nextFreeWin.endMin - nextFreeWin.startMin)})
-                </>
+      <div className="flex items-start justify-between gap-2 mb-3">
+        <div>
+          <div className="flex items-center gap-2">
+            <span className="text-lg font-bold tracking-tight group-hover:text-primary transition-colors">
+              {room.label}
+            </span>
+            <Badge variant="outline" className="gap-1 text-[11px]">
+              {room.type === 'lab' ? (
+                <FlaskConical className="h-3 w-3 text-violet-500" />
               ) : (
-                <span>No more free slots until 5:30 PM</span>
+                <GraduationCap className="h-3 w-3 text-indigo-500" />
               )}
-            </div>
-          </>
-        ) : currentFreeWin ? (
-          <div className="free-info">
-            <span className="free-highlight">
-              Free until {formatTime12(currentFreeWin.endMin)} (
-              {formatDuration(currentFreeWin.endMin - markerMin)} left)
-            </span>
-            <span className="free-window-range">
-              Window: {formatTime12(currentFreeWin.startMin)} –{" "}
-              {formatTime12(currentFreeWin.endMin)} (
-              {formatDuration(currentFreeWin.endMin - currentFreeWin.startMin)})
-            </span>
-            {currentFreeWin.endMin < DAY_END_MIN && nextClass ? (
-              <span className="next-class-line">
-                Next class: {nextClass.course} ({nextClass.section}) at{" "}
-                {formatTime12(nextClass.startMin)}
-              </span>
-            ) : (
-              <span className="next-class-line">Free for the rest of the day</span>
-            )}
+              {room.type === 'lab' ? 'Lab' : 'Class'}
+            </Badge>
           </div>
-        ) : (
-          <div className="free-info">
-            <span className="free-highlight">Free until 5:30 PM</span>
-          </div>
-        )}
+          {room.floor > 0 && (
+            <p className="flex items-center gap-1 text-xs text-muted-foreground mt-0.5">
+              <MapPin className="h-3 w-3" />
+              Floor {room.floor}
+            </p>
+          )}
+        </div>
+
+        <Badge variant={isAvailable ? 'success' : 'destructive'}>
+          {isAvailable ? 'Available' : 'Occupied'}
+        </Badge>
       </div>
 
-      <div className="mini-timeline-wrap">
-        <div className="mini-timeline">
-          {room.classes.map((c, idx) => {
-            const left = ((c.startMin - DAY_START_MIN) / DAY_TOTAL_MIN) * 100;
-            const width = ((c.endMin - c.startMin) / DAY_TOTAL_MIN) * 100;
-            return (
-              <div
-                key={`${c.section}-${c.start}-${idx}`}
-                className={`mini-block ${room.type === "lab" ? "is-lab" : ""}`}
-                style={{ left: `${left}%`, width: `${width}%` }}
-                title={`${c.course} (${c.section}) ${formatTime12(c.startMin)}–${formatTime12(c.endMin)}`}
-              />
-            );
-          })}
-          <div className="mini-marker" style={{ left: `${markerPct}%` }} />
+      {isAvailable ? (
+        <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/5 p-3 space-y-1">
+          <div className="flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">
+            <Clock className="h-3.5 w-3.5" />
+            {currentFree
+              ? `Free until ${formatTime12(currentFree.endMin)} (${formatDuration(
+                  currentFree.endMin - referenceMin
+                )})`
+              : 'Free for selected slot'}
+          </div>
+          {nextClass ? (
+            <p className="text-xs text-muted-foreground">
+              Next: {nextClass.course} at {formatTime12(nextClass.startMin)}
+            </p>
+          ) : (
+            <p className="text-xs text-muted-foreground">No upcoming classes</p>
+          )}
         </div>
-        <div className="mini-axis">
-          <span>8:30 AM</span>
-          <span>1:00 PM</span>
-          <span>5:30 PM</span>
+      ) : (
+        <div className="space-y-2">
+          {occupying.map((cls, idx) => (
+            <div
+              key={`${cls.course}-${cls.start}-${idx}`}
+              className="rounded-lg border border-rose-500/20 bg-rose-500/5 p-3 space-y-1"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm font-semibold text-foreground truncate">
+                  {cls.course}
+                </span>
+                <Badge variant="secondary" className="shrink-0">
+                  {cls.section}
+                </Badge>
+              </div>
+              <div className="flex items-center justify-between text-xs text-muted-foreground">
+                <span className="flex items-center gap-1 truncate">
+                  <User className="h-3 w-3" />
+                  {cls.teacher}
+                </span>
+                <span className="shrink-0 font-medium">
+                  {formatTime12(cls.startMin)} – {formatTime12(cls.endMin)}
+                </span>
+              </div>
+            </div>
+          ))}
         </div>
-      </div>
-    </article>
+      )}
+    </Card>
   );
 }
-

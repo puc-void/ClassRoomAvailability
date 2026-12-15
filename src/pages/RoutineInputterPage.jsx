@@ -1,14 +1,27 @@
 import { useMemo, useState } from 'react';
-import { jsPDF } from 'jspdf';
-import autoTable from 'jspdf-autotable';
-import { Download, Pencil, Trash2 } from 'lucide-react';
+import {
+  CalendarPlus,
+  Download,
+  FlaskConical,
+  GraduationCap,
+  Pencil,
+  Trash2,
+} from 'lucide-react';
 import AdminLoginPanel from '../components/AdminLoginPanel.jsx';
 import AppNavbar from '../components/AppNavbar.jsx';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '../components/ui/card';
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '../components/ui/dialog';
 import { Input } from '../components/ui/input';
 import { Select } from '../components/ui/select';
+import { Skeleton } from '../components/ui/skeleton';
 import {
   Table,
   TableBody,
@@ -78,6 +91,7 @@ export default function RoutineInputterPage({
   onUpdateEntry,
   onDeleteEntry,
   onClearEntries,
+  dbStatus,
   adminUser,
   authChecking,
   onLogin,
@@ -95,8 +109,11 @@ export default function RoutineInputterPage({
   const [courseName, setCourseName] = useState('');
   const [teacherName, setTeacherName] = useState('');
   const [roomNumber, setRoomNumber] = useState('');
+  const [roomType, setRoomType] = useState('Class');
   const [editingId, setEditingId] = useState(null);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [confirmClearOpen, setConfirmClearOpen] = useState(false);
 
   const [filterSemester, setFilterSemester] = useState('ALL');
   const [filterSection, setFilterSection] = useState('ALL');
@@ -192,6 +209,7 @@ export default function RoutineInputterPage({
     setCourseName('');
     setTeacherName('');
     setRoomNumber('');
+    setRoomType('Class');
     setEditingId(null);
     setError('');
   }
@@ -225,7 +243,7 @@ export default function RoutineInputterPage({
     }
 
     const classTime = `${timeFrom} - ${timeTo}`;
-
+    setSaving(true);
     try {
       if (editingId) {
         await onUpdateEntry({
@@ -239,6 +257,7 @@ export default function RoutineInputterPage({
           courseName: trimmedCourse,
           teacherName: trimmedTeacher,
           roomNumber: trimmedRoom,
+          roomType,
         });
       } else {
         await onCreateEntry({
@@ -252,11 +271,14 @@ export default function RoutineInputterPage({
           courseName: trimmedCourse,
           teacherName: trimmedTeacher,
           roomNumber: trimmedRoom,
+          roomType,
         });
       }
       resetForm();
     } catch (err) {
       setError(err.message || 'Could not save entry.');
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -270,6 +292,7 @@ export default function RoutineInputterPage({
     setCourseName(entry.courseName);
     setTeacherName(entry.teacherName);
     setRoomNumber(entry.roomNumber);
+    setRoomType(entry.roomType === 'Lab' ? 'Lab' : 'Class');
     setEditingId(entry.id);
     setError('');
   }
@@ -281,13 +304,19 @@ export default function RoutineInputterPage({
     }
   }
 
-  function handleClearAll() {
-    onClearEntries();
+  async function handleConfirmClearAll() {
+    await onClearEntries();
     resetForm();
+    setConfirmClearOpen(false);
   }
 
-  function handleDownloadPdf() {
+  async function handleDownloadPdf() {
     if (visibleEntries.length === 0) return;
+
+    const [{ jsPDF }, { default: autoTable }] = await Promise.all([
+      import('jspdf'),
+      import('jspdf-autotable'),
+    ]);
 
     const doc = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' });
     const title =
@@ -306,7 +335,16 @@ export default function RoutineInputterPage({
     autoTable(doc, {
       startY: 82,
       head: [
-        ['Semester', 'Section', 'Day', 'Class Time', 'Course Name', 'Course Teacher', 'Room Number'],
+        [
+          'Semester',
+          'Section',
+          'Day',
+          'Class Time',
+          'Course Name',
+          'Course Teacher',
+          'Room',
+          'Type',
+        ],
       ],
       body: visibleEntries.map((item) => [
         item.semester,
@@ -316,15 +354,16 @@ export default function RoutineInputterPage({
         item.courseName,
         item.teacherName,
         item.roomNumber,
+        item.roomType || 'Class',
       ]),
       styles: {
         font: 'helvetica',
-        fontSize: 10,
-        cellPadding: 8,
+        fontSize: 9.5,
+        cellPadding: 7,
         textColor: [30, 41, 59],
       },
       headStyles: {
-        fillColor: [24, 24, 27],
+        fillColor: [79, 70, 229],
         textColor: [255, 255, 255],
         fontStyle: 'bold',
       },
@@ -340,12 +379,14 @@ export default function RoutineInputterPage({
   }
 
   return (
-    <div className="app-shell">
+    <div className="mx-auto max-w-7xl px-4 sm:px-6 py-4 pb-12">
       <AppNavbar
-        title="Routine Inputter"
+        title="Admin Panel"
+        subtitle="Routine Entry & Room Management"
         activePage={activePage}
         setActivePage={setActivePage}
         customCount={entries.length}
+        dbStatus={dbStatus}
         theme={theme}
         setTheme={setTheme}
         adminUser={adminUser}
@@ -353,19 +394,32 @@ export default function RoutineInputterPage({
       />
 
       {authChecking ? (
-        <div className="flex justify-center py-16">
-          <div className="h-6 w-6 animate-spin rounded-full border-2 border-border border-t-foreground" />
+        <div className="grid grid-cols-1 lg:grid-cols-[380px_minmax(0,1fr)] gap-5">
+          <Card className="p-5 space-y-4">
+            <Skeleton className="h-6 w-32" />
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-11 w-full" />
+          </Card>
+          <Card className="p-5 space-y-4">
+            <Skeleton className="h-6 w-40" />
+            <Skeleton className="h-64 w-full" />
+          </Card>
         </div>
       ) : !adminUser ? (
         <AdminLoginPanel onLogin={onLogin} />
       ) : (
-        <main className="grid grid-cols-1 lg:grid-cols-[370px_minmax(0,1fr)] gap-5 items-start">
-          {/* Left Panel: Form */}
-          <Card aria-label="Add Class Routine Entry">
+        <main className="grid grid-cols-1 lg:grid-cols-[380px_minmax(0,1fr)] gap-5 items-start">
+          {/* Left Panel: Routine Entry Form */}
+          <Card aria-label="Routine Entry">
             <CardHeader className="flex-row items-center justify-between space-y-0 pb-4">
-              <CardTitle>{editingId ? 'Edit Class' : 'Add Class'}</CardTitle>
+              <div className="flex items-center gap-2">
+                <CalendarPlus className="h-4 w-4 text-primary" />
+                <CardTitle>{editingId ? 'Edit Routine Entry' : 'Routine Entry'}</CardTitle>
+              </div>
               {editingId && (
-                <Button type="button" variant="ghost" size="xs" onClick={resetForm}>
+                <Button type="button" variant="ghost" size="sm" onClick={resetForm}>
                   Cancel
                 </Button>
               )}
@@ -373,6 +427,39 @@ export default function RoutineInputterPage({
 
             <CardContent>
               <form onSubmit={handleSubmit} className="space-y-3.5" noValidate>
+                {/* Class / Lab Selection */}
+                <div className="space-y-1.5">
+                  <span className="text-xs font-medium text-muted-foreground block">
+                    Class / Lab Type
+                  </span>
+                  <div className="grid grid-cols-2 gap-2 rounded-xl border border-border bg-muted p-1">
+                    <button
+                      type="button"
+                      onClick={() => setRoomType('Class')}
+                      className={`inline-flex items-center justify-center gap-2 rounded-lg py-2 text-sm font-medium transition-all cursor-pointer ${
+                        roomType === 'Class'
+                          ? 'bg-card text-foreground shadow-xs'
+                          : 'text-muted-foreground hover:text-foreground'
+                      }`}
+                    >
+                      <GraduationCap className="h-4 w-4 text-indigo-500" />
+                      Class
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setRoomType('Lab')}
+                      className={`inline-flex items-center justify-center gap-2 rounded-lg py-2 text-sm font-medium transition-all cursor-pointer ${
+                        roomType === 'Lab'
+                          ? 'bg-card text-foreground shadow-xs'
+                          : 'text-muted-foreground hover:text-foreground'
+                      }`}
+                    >
+                      <FlaskConical className="h-4 w-4 text-violet-500" />
+                      Lab
+                    </button>
+                  </div>
+                </div>
+
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1.5">
                     <label htmlFor="semesterSelect" className="text-xs font-medium text-muted-foreground">
@@ -511,10 +598,10 @@ export default function RoutineInputterPage({
 
                   {typedRoomStatus && (
                     <div
-                      className={`mt-2 rounded-md border px-3 py-2 text-xs ${
+                      className={`mt-2 rounded-lg border px-3 py-2 text-xs ${
                         typedRoomStatus.isAvailable
-                          ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
-                          : 'border-rose-500/30 bg-rose-500/10 text-rose-600 dark:text-rose-400'
+                          ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
+                          : 'border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-400'
                       }`}
                     >
                       {typedRoomStatus.isAvailable ? (
@@ -541,9 +628,10 @@ export default function RoutineInputterPage({
                           type="button"
                           onClick={() => {
                             setRoomNumber(room.id);
+                            setRoomType(room.type === 'lab' ? 'Lab' : 'Class');
                             if (error) setError('');
                           }}
-                          className="cursor-pointer"
+                          className="cursor-pointer transition-transform hover:scale-105"
                         >
                           <Badge variant={room.isAvailable ? 'success' : 'destructive'}>
                             {room.id}
@@ -556,29 +644,29 @@ export default function RoutineInputterPage({
 
                 {error && (
                   <div
-                    className="rounded-md border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-500"
+                    className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-600 dark:text-rose-400"
                     role="alert"
                   >
                     {error}
                   </div>
                 )}
 
-                <Button type="submit" className="w-full ri-btn-primary">
-                  {editingId ? 'Update Class' : 'Add to Routine'}
+                <Button type="submit" size="lg" className="w-full ri-btn-primary" disabled={saving}>
+                  {saving ? 'Saving...' : editingId ? 'Update Class' : 'Add to Routine'}
                 </Button>
               </form>
             </CardContent>
           </Card>
 
           {/* Right Panel: Preview + Download PDF */}
-          <Card className="flex flex-col min-h-[480px]" aria-label="Routine Preview">
+          <Card className="flex flex-col min-h-[500px]" aria-label="Routine Preview">
             <CardHeader className="flex-row flex-wrap items-center justify-between gap-3 space-y-0 pb-4">
               <CardTitle>Routine Preview</CardTitle>
 
               <div className="flex items-center gap-2 flex-wrap">
                 <Select
                   aria-label="Filter by semester"
-                  className="h-8 w-auto text-xs"
+                  className="h-9 w-auto text-sm"
                   value={filterSemester}
                   onChange={(e) => handleFilterSemesterChange(e.target.value)}
                 >
@@ -591,7 +679,7 @@ export default function RoutineInputterPage({
                 </Select>
                 <Select
                   aria-label="Filter by section"
-                  className="h-8 w-auto text-xs"
+                  className="h-9 w-auto text-sm"
                   value={filterSection}
                   onChange={(e) => setFilterSection(e.target.value)}
                 >
@@ -604,7 +692,7 @@ export default function RoutineInputterPage({
                 </Select>
                 <Select
                   aria-label="Filter by day"
-                  className="h-8 w-auto text-xs"
+                  className="h-9 w-auto text-sm"
                   value={filterDay}
                   onChange={(e) => setFilterDay(e.target.value)}
                 >
@@ -617,10 +705,10 @@ export default function RoutineInputterPage({
                 </Select>
                 <Button
                   type="button"
-                  variant="ghost"
+                  variant="outline"
                   size="sm"
                   className="text-muted-foreground hover:text-destructive"
-                  onClick={handleClearAll}
+                  onClick={() => setConfirmClearOpen(true)}
                   disabled={entries.length === 0}
                 >
                   Clear All
@@ -629,18 +717,19 @@ export default function RoutineInputterPage({
             </CardHeader>
 
             <CardContent className="flex-1">
-              <div className="rounded-lg border border-border overflow-hidden">
+              <div className="rounded-xl border border-border overflow-hidden">
                 {visibleEntries.length > 0 ? (
                   <Table>
                     <TableHeader>
                       <TableRow>
                         <TableHead>Semester</TableHead>
-                        <TableHead>Section</TableHead>
+                        <TableHead>Sec</TableHead>
                         <TableHead>Day</TableHead>
                         <TableHead>Class Time</TableHead>
                         <TableHead>Course</TableHead>
                         <TableHead>Teacher</TableHead>
                         <TableHead>Room</TableHead>
+                        <TableHead>Type</TableHead>
                         <TableHead className="text-right">Actions</TableHead>
                       </TableRow>
                     </TableHeader>
@@ -665,6 +754,11 @@ export default function RoutineInputterPage({
                           <TableCell>
                             <Badge variant="outline">{item.roomNumber}</Badge>
                           </TableCell>
+                          <TableCell>
+                            <Badge variant={item.roomType === 'Lab' ? 'secondary' : 'outline'}>
+                              {item.roomType || 'Class'}
+                            </Badge>
+                          </TableCell>
                           <TableCell className="text-right whitespace-nowrap">
                             <Button
                               type="button"
@@ -673,7 +767,7 @@ export default function RoutineInputterPage({
                               onClick={() => handleEdit(item)}
                               title="Edit"
                             >
-                              <Pencil className="h-3.5 w-3.5" />
+                              <Pencil className="h-4 w-4" />
                             </Button>
                             <Button
                               type="button"
@@ -683,7 +777,7 @@ export default function RoutineInputterPage({
                               onClick={() => handleDelete(item.id)}
                               title="Delete"
                             >
-                              <Trash2 className="h-3.5 w-3.5" />
+                              <Trash2 className="h-4 w-4" />
                             </Button>
                           </TableCell>
                         </TableRow>
@@ -701,7 +795,6 @@ export default function RoutineInputterPage({
             <CardFooter className="justify-end border-t border-border pt-4">
               <Button
                 type="button"
-                size="sm"
                 onClick={handleDownloadPdf}
                 disabled={visibleEntries.length === 0}
               >
@@ -712,6 +805,26 @@ export default function RoutineInputterPage({
           </Card>
         </main>
       )}
+
+      {/* Confirm Clear All Modal */}
+      <Dialog open={confirmClearOpen} onOpenChange={setConfirmClearOpen}>
+        <DialogContent onClose={() => setConfirmClearOpen(false)} className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Clear all routine entries?</DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-muted-foreground">
+            This will permanently delete all {entries.length} scheduled entries from NeonDB.
+          </p>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setConfirmClearOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="button" variant="destructive" onClick={handleConfirmClearAll}>
+              Delete All
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

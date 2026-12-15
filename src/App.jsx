@@ -194,6 +194,30 @@ export default function App() {
     setCustomEntries([]);
   }
 
+  async function handleUpdateRoomType(roomNumber, roomType) {
+    const res = await fetch(
+      `/api/rooms/${encodeURIComponent(roomNumber)}/type`,
+      {
+        method: 'PATCH',
+        headers: authHeaders(),
+        body: JSON.stringify({ roomType }),
+      }
+    );
+    if (res.status === 401) {
+      handleLogout();
+      return;
+    }
+    if (!res.ok) return;
+    const normalized = roomNumber.trim().toLowerCase();
+    setCustomEntries((prev) =>
+      prev.map((item) =>
+        (item.roomNumber || '').trim().toLowerCase() === normalized
+          ? { ...item, roomType }
+          : item
+      )
+    );
+  }
+
   return (
     <Suspense fallback={<PageFallback />}>
       {activePage === 'inputter' ? (
@@ -203,6 +227,7 @@ export default function App() {
           onUpdateEntry={handleUpdateEntry}
           onDeleteEntry={handleDeleteEntry}
           onClearEntries={handleClearEntries}
+          onUpdateRoomType={handleUpdateRoomType}
           dbStatus={dbStatus}
           adminUser={adminUser}
           authChecking={authChecking}

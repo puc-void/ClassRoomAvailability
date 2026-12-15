@@ -378,6 +378,25 @@ app.delete('/api/entries', requireAdmin, async (_req, res) => {
   }
 });
 
+app.patch('/api/rooms/:roomNumber/type', requireAdmin, async (req, res) => {
+  try {
+    const roomNumber = decodeURIComponent(req.params.roomNumber || '').trim();
+    const roomType = req.body?.roomType === 'Lab' ? 'Lab' : 'Class';
+    if (!roomNumber) {
+      return res.status(400).json({ error: 'Room number is required.' });
+    }
+    const db = getSql();
+    await db`
+      UPDATE routine_entries
+      SET room_type = ${roomType}
+      WHERE LOWER(TRIM(room_number)) = LOWER(${roomNumber});
+    `;
+    return res.json({ ok: true, roomNumber, roomType });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
 if (process.env.NODE_ENV === 'production') {
   const distDir = path.resolve(__dirname, '../dist');
   app.use(express.static(distDir));

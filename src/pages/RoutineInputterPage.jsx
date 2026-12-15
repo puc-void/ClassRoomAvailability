@@ -91,6 +91,7 @@ export default function RoutineInputterPage({
   onUpdateEntry,
   onDeleteEntry,
   onClearEntries,
+  onUpdateRoomType,
   dbStatus,
   adminUser,
   authChecking,
@@ -101,6 +102,7 @@ export default function RoutineInputterPage({
   activePage,
   setActivePage,
 }) {
+  const [adminTab, setAdminTab] = useState('entry'); // 'entry' | 'rooms'
   const [semester, setSemester] = useState('Semester 1');
   const [section, setSection] = useState(SEMESTER_SECTIONS['Semester 1'][0]);
   const [day, setDay] = useState('Saturday');
@@ -109,7 +111,6 @@ export default function RoutineInputterPage({
   const [courseName, setCourseName] = useState('');
   const [teacherName, setTeacherName] = useState('');
   const [roomNumber, setRoomNumber] = useState('');
-  const [roomType, setRoomType] = useState('Class');
   const [editingId, setEditingId] = useState(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -177,6 +178,30 @@ export default function RoutineInputterPage({
     };
   }, [roomNumber, roomStatuses]);
 
+  // Unique inputted rooms for the Classroom / Lab management menu
+  const inputtedRooms = useMemo(() => {
+    const map = new Map();
+    for (const entry of entries) {
+      const raw = (entry.roomNumber || '').trim();
+      const key = raw.toLowerCase();
+      if (!key) continue;
+      if (!map.has(key)) {
+        map.set(key, {
+          roomNumber: raw,
+          roomType: entry.roomType === 'Lab' ? 'Lab' : 'Class',
+          classCount: 1,
+        });
+      } else {
+        const existing = map.get(key);
+        existing.classCount += 1;
+        if (entry.roomType === 'Lab') existing.roomType = 'Lab';
+      }
+    }
+    return Array.from(map.values()).sort((a, b) =>
+      a.roomNumber.localeCompare(b.roomNumber, undefined, { numeric: true })
+    );
+  }, [entries]);
+
   function handleSemesterChange(nextSemester) {
     setSemester(nextSemester);
     const validSections = SEMESTER_SECTIONS[nextSemester] || ['A'];
@@ -209,7 +234,6 @@ export default function RoutineInputterPage({
     setCourseName('');
     setTeacherName('');
     setRoomNumber('');
-    setRoomType('Class');
     setEditingId(null);
     setError('');
   }
@@ -243,6 +267,10 @@ export default function RoutineInputterPage({
     }
 
     const classTime = `${timeFrom} - ${timeTo}`;
+    const existingRoom = inputtedRooms.find(
+      (r) => r.roomNumber.toLowerCase() === trimmedRoom.toLowerCase()
+    );
+    const resolvedRoomType = existingRoom ? existingRoom.roomType : 'Class';
     setSaving(true);
     try {
       if (editingId) {
@@ -257,7 +285,7 @@ export default function RoutineInputterPage({
           courseName: trimmedCourse,
           teacherName: trimmedTeacher,
           roomNumber: trimmedRoom,
-          roomType,
+          roomType: resolvedRoomType,
         });
       } else {
         await onCreateEntry({
@@ -271,7 +299,7 @@ export default function RoutineInputterPage({
           courseName: trimmedCourse,
           teacherName: trimmedTeacher,
           roomNumber: trimmedRoom,
-          roomType,
+          roomType: resolvedRoomType,
         });
       }
       resetForm();
@@ -292,7 +320,6 @@ export default function RoutineInputterPage({
     setCourseName(entry.courseName);
     setTeacherName(entry.teacherName);
     setRoomNumber(entry.roomNumber);
-    setRoomType(entry.roomType === 'Lab' ? 'Lab' : 'Class');
     setEditingId(entry.id);
     setError('');
   }
@@ -410,55 +437,116 @@ export default function RoutineInputterPage({
       ) : !adminUser ? (
         <AdminLoginPanel onLogin={onLogin} />
       ) : (
-        <main className="grid grid-cols-1 lg:grid-cols-[380px_minmax(0,1fr)] gap-5 items-start">
-          {/* Left Panel: Routine Entry Form */}
-          <Card aria-label="Routine Entry">
-            <CardHeader className="flex-row items-center justify-between space-y-0 pb-4">
-              <div className="flex items-center gap-2">
-                <CalendarPlus className="h-4 w-4 text-primary" />
-                <CardTitle>{editingId ? 'Edit Routine Entry' : 'Routine Entry'}</CardTitle>
-              </div>
-              {editingId && (
-                <Button type="button" variant="ghost" size="sm" onClick={resetForm}>
-                  Cancel
-                </Button>
+        <div className="space-y-5">
+          {/* Admin Sub-Menu */}
+          <div className="inline-flex items-center rounded-xl border border-border bg-muted p-1 gap-1">
+            <button
+              type="button"
+              onClick={() => setAdminTab('entry')}
+              className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-all cursor-pointer ${
+                adminTab === 'entry'
+                  ? 'bg-card text-foreground shadow-xs'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              <CalendarPlus className="h-4 w-4" />
+              Routine Entry
+            </button>
+            <button
+              type="button"
+              onClick={() => setAdminTab('rooms')}
+              className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-all cursor-pointer ${
+                adminTab === 'rooms'
+                  ? 'bg-card text-foreground shadow-xs'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              <GraduationCap className="h-4 w-4" />
+              Classroom / Lab
+              {inputtedRooms.length > 0 && (
+                <Badge variant="secondary" className="px-2 py-0.5 text-xs">
+                  {inputtedRooms.length}
+                </Badge>
               )}
-            </CardHeader>
+            </button>
+          </div>
 
-            <CardContent>
-              <form onSubmit={handleSubmit} className="space-y-3.5" noValidate>
-                {/* Class / Lab Selection */}
-                <div className="space-y-1.5">
-                  <span className="text-xs font-medium text-muted-foreground block">
-                    Class / Lab Type
-                  </span>
-                  <div className="grid grid-cols-2 gap-2 rounded-xl border border-border bg-muted p-1">
-                    <button
-                      type="button"
-                      onClick={() => setRoomType('Class')}
-                      className={`inline-flex items-center justify-center gap-2 rounded-lg py-2 text-sm font-medium transition-all cursor-pointer ${
-                        roomType === 'Class'
-                          ? 'bg-card text-foreground shadow-xs'
-                          : 'text-muted-foreground hover:text-foreground'
-                      }`}
-                    >
-                      <GraduationCap className="h-4 w-4 text-indigo-500" />
-                      Class
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setRoomType('Lab')}
-                      className={`inline-flex items-center justify-center gap-2 rounded-lg py-2 text-sm font-medium transition-all cursor-pointer ${
-                        roomType === 'Lab'
-                          ? 'bg-card text-foreground shadow-xs'
-                          : 'text-muted-foreground hover:text-foreground'
-                      }`}
-                    >
-                      <FlaskConical className="h-4 w-4 text-violet-500" />
-                      Lab
-                    </button>
+          {adminTab === 'rooms' ? (
+            <Card aria-label="Classroom and Lab Type Selection">
+              <CardHeader className="pb-4">
+                <CardTitle>Classroom / Lab Selection</CardTitle>
+              </CardHeader>
+              <CardContent>
+                {inputtedRooms.length === 0 ? (
+                  <div className="py-12 text-center text-sm text-muted-foreground">
+                    No rooms inputted yet. Add classes in Routine Entry first.
                   </div>
-                </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    {inputtedRooms.map((item) => (
+                      <div
+                        key={item.roomNumber}
+                        className="flex items-center justify-between gap-3 rounded-xl border border-border bg-muted/30 p-3.5"
+                      >
+                        <div className="min-w-0">
+                          <p className="font-semibold text-sm truncate">
+                            Room {item.roomNumber}
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            {item.classCount} {item.classCount === 1 ? 'class' : 'classes'}
+                          </p>
+                        </div>
+
+                        <div className="inline-flex rounded-lg border border-border bg-muted p-0.5 gap-0.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => onUpdateRoomType(item.roomNumber, 'Class')}
+                            className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 text-xs font-medium transition-all cursor-pointer ${
+                              item.roomType === 'Class'
+                                ? 'bg-card text-foreground shadow-2xs'
+                                : 'text-muted-foreground hover:text-foreground'
+                            }`}
+                          >
+                            <GraduationCap className="h-3.5 w-3.5 text-indigo-500" />
+                            Classroom
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onUpdateRoomType(item.roomNumber, 'Lab')}
+                            className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 text-xs font-medium transition-all cursor-pointer ${
+                              item.roomType === 'Lab'
+                                ? 'bg-card text-foreground shadow-2xs'
+                                : 'text-muted-foreground hover:text-foreground'
+                            }`}
+                          >
+                            <FlaskConical className="h-3.5 w-3.5 text-violet-500" />
+                            Lab
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          ) : (
+            <main className="grid grid-cols-1 lg:grid-cols-[380px_minmax(0,1fr)] gap-5 items-start">
+              {/* Left Panel: Routine Entry Form */}
+              <Card aria-label="Routine Entry">
+                <CardHeader className="flex-row items-center justify-between space-y-0 pb-4">
+                  <div className="flex items-center gap-2">
+                    <CalendarPlus className="h-4 w-4 text-primary" />
+                    <CardTitle>{editingId ? 'Edit Routine Entry' : 'Routine Entry'}</CardTitle>
+                  </div>
+                  {editingId && (
+                    <Button type="button" variant="ghost" size="sm" onClick={resetForm}>
+                      Cancel
+                    </Button>
+                  )}
+                </CardHeader>
+
+                <CardContent>
+                  <form onSubmit={handleSubmit} className="space-y-3.5" noValidate>
 
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1.5">
@@ -628,7 +716,6 @@ export default function RoutineInputterPage({
                           type="button"
                           onClick={() => {
                             setRoomNumber(room.id);
-                            setRoomType(room.type === 'lab' ? 'Lab' : 'Class');
                             if (error) setError('');
                           }}
                           className="cursor-pointer transition-transform hover:scale-105"
@@ -804,6 +891,8 @@ export default function RoutineInputterPage({
             </CardFooter>
           </Card>
         </main>
+          )}
+        </div>
       )}
 
       {/* Confirm Clear All Modal */}
